@@ -1,7 +1,7 @@
 ---
 name: cantonese-subtitle-workbench
 metadata:
-  version: 0.1.1
+  version: 0.1.2
 description: 使用本地语音识别和字幕工作台处理粤语对白或歌曲，生成可核验的繁体粤语、粤拼、简体翻译、重点词和时间码。
 ---
 
@@ -17,17 +17,19 @@ description: 使用本地语音识别和字幕工作台处理粤语对白或歌�
 1. 千问 Qwen3-ASR 与配套对齐模型，优先推荐。
 2. Alvanlii 粤语微调 Whisper，第二推荐。
 3. Whisper large-v3-turbo Q4，第三推荐。
-4. SenseVoiceSmall 官方原版，独立短音频对测可选。
+4. SenseVoiceSmall 官方原版，可选择安装和使用。
 
-列出用户已安装和缺失的模型，简述有来源的粤语识别表现、磁盘大小和运行资源要求，供用户自主选择。模型运行内存和粤语准确度依设备和音频变化，未知就说明未测，不能用权重大小冒充内存占用。让用户选择模型；若已明确选择则直接使用。用户选择未安装的模型后，说明下载位置并协助安装，检查权重和短音频运行。SenseVoiceSmall 可作为额外备选，官方原版可用 scripts/setup_sensevoice.py 安装及检查。工作台使用千问强制对齐器生成时间，原版当前不支持热词。
+列出用户已安装和缺失的模型，简述有来源的粤语识别表现、磁盘大小和运行资源要求，供用户自主选择。模型运行内存和粤语准确度依设备和音频变化，未知就说明未测，不能用权重大小冒充内存占用。让用户选择模型；若已明确选择则直接使用。用户选择未安装的模型后，说明下载位置并协助安装，检查权重和短音频运行。SenseVoiceSmall 使用 `scripts/setup_sensevoice.py` 安装及检查；工作台使用千问强制对齐器生成时间，原版当前不支持热词。
 
-本 Skill 包含 workbench 和安装脚本。首版支持 Apple 芯片 Mac，需要已安装 Python 3.10–3.13；若缺少 Python，应根据用户环境协助安装后再运行。使用 Skill 根目录下的安装器，选择 qwen、alvanlii 或 whisper，例如：
+本 Skill 包含 workbench 和安装脚本。首版支持 Apple 芯片 Mac，需要 Python 3.10–3.13；若缺少 Python，应根据用户环境协助安装后再运行。千问、Alvanlii 和 Whisper 使用 Skill 根目录下的安装器，例如：
 
 ```sh
 scripts/setup.command --model qwen
 ```
 
-可加 `--models-dir 路径` 自定义模型目录。安装器创建独立 Python 环境，检查并复用完整权重、按需下载；安装或修复同一模型时先下载并检查新权重，再把不完整的旧目录重命名备份，保留已有数据。千问使用独立推理环境。模型配置保存在 workbench/models-path.json。`CANTONESE_MODELS` 可临时覆盖目录。该机器如无适用 Python，先帮助安装再执行安装器。
+选择 SenseVoiceSmall 时，运行 `python3.12 scripts/setup_sensevoice.py`；用 `--check` 检查，支持 `--base 路径` 指定安装根目录。该脚本同时准备千问对齐器及其运行环境。
+
+其他模型的安装器可加 `--models-dir 路径` 自定义模型目录。安装器创建独立 Python 环境，检查并复用完整权重、按需下载；安装或修复同一模型时先下载并检查新权重，再把不完整的旧目录重命名备份，保留已有数据。千问使用独立推理环境。模型配置保存在 workbench/models-path.json。`CANTONESE_MODELS` 可临时覆盖目录。该机器如无适用 Python，先帮助安装再执行安装器。
 
 ## 结果选择
 
@@ -74,16 +76,3 @@ workbench/字幕工具 export "项目.json" -o "字幕.srt"
 ```
 
 项目和音频可以使用 `workbench/.venv/bin/python workbench/open_project.py 项目.json 音频.wav` 在工作台打开。快捷入口和项目文件保存在用户选定的输出目录；提供链接前确认当前会话支持该链接以及本地服务已启动。
-
-
-## SenseVoiceSmall 独立试用
-
-需 Python 3.10–3.13，Apple 芯片 Mac。安装官方原版和独立 FunASR CPU 环境：
-
-```sh
-python3.12 scripts/setup_sensevoice.py
-python3.12 scripts/setup_sensevoice.py --check
-"$HOME/Downloads/粤语字幕工具/runtimes/sensevoice/bin/python" scripts/sensevoice_transcribe.py "音频.wav"
-```
-
-可用 `--base 路径` 自定义安装根目录，转写脚本用 `--model 路径` 指定对应模型目录。独立脚本用于短音频对测。工作台支持分段识别，使用千问强制对齐器生成词时间和 SRT；该对齐器不提供逐词置信度。安装脚本同时配置该对齐器和其运行依赖。使用与用户既有配置相同的素材对比，保留原结果。
