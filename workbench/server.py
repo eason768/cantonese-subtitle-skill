@@ -12,7 +12,7 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import ProxyHandler, Request, build_opener
 
-from subtitle import resolve_model, export, particle_reference, romanize, transcribe
+from subtitle import resolve_model, export, export_custom, particle_reference, romanize, transcribe
 
 TOKEN = secrets.token_urlsafe(24)
 ENGINE = threading.Lock()
@@ -183,17 +183,10 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError('参考文本长度无效')
                 hotwords = json.loads(self.rfile.read(hot_length).decode('utf-8')) if hot_length else []
                 reference = self.rfile.read(ref_length).decode('utf-8-sig')
-                mode = self.headers.get('X-Mode','speech')
-                if mode not in ('speech','song'):
-                    raise ValueError('未知音频类型')
                 preset = self.headers.get('X-Model','auto')
                 if preset not in ('auto','default','alvanlii','qwen','sensevoice'):
                     raise ValueError('未知模型选项')
-                if preset == 'sensevoice' and mode != 'speech':
-                    raise ValueError('SenseVoice 仅供粤语口播使用')
-                if preset == 'alvanlii' and mode != 'speech':
-                    raise ValueError('Alvanlii 仅供粤语口播使用')
-                model_path = resolve_model(mode, preset)
+                model_path = resolve_model(preset)
                 start = self.headers.get('X-Range-Start')
                 end = self.headers.get('X-Range-End')
                 if (start is None) != (end is None):
@@ -210,18 +203,19 @@ class Handler(BaseHTTPRequestHandler):
                             f.write(chunk)
                             remaining -= len(chunk)
                     with ENGINE:
-                        print(f'开始本机处理 · {mode} · {model_path.name}',flush=True)
-                        data = transcribe(path,mode,model_path,reference,time_range,hotwords)
+                        print(f'开始本机处理 · {model_path.name}',flush=True)
+                        data = transcribe(path,model_path,reference,time_range,hotwords)
                     print(f'处理完成 · {len(data["cues"])} 句',flush=True)
                     self.json(data)
-            elif self.path in ('/srt','/txt','/jyutping'):
+            elif self.path in ('/srt','/txt','/jyutping','/export-custom'):
                 if length > 8*1024*1024:
                     raise ValueError('文本过长')
                 data=json.loads(self.rfile.read(length))
                 if self.path=='/jyutping':
                     self.json({'jyutping':romanize(data['text'])})
                 else:
-                    content=export(data,self.path[1:],data.get('anchor',True))
+                    content=(export_custom(data['project'],data['format'],data['fields'],data.get('anchor',True))
+                             if self.path=='/export-custom' else export(data,self.path[1:],data.get('anchor',True)))
                     self.send(content.encode(),'text/plain; charset=utf-8')
             else:
                 self.json({'error':'找不到此功能'},404)

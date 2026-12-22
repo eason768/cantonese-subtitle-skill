@@ -47,7 +47,7 @@ scripts/setup.command --model qwen
 
 工作台默认使用本地端口 8767。如果端口被其他服务占用，由 AI 在本机选择一个可用端口，通过环境变量 `CANTONESE_PORT` 启动服务和项目入口；同一次任务的两个命令必须使用相同端口。端口选择有竞争时重新检查并重试。用户指定端口时优先使用用户指定的端口，如被占用则说明情况，不擅自结束其他服务。已存在相同工作台的可用服务时可复用；不要关闭其他程序，也不要覆盖其工作内容。记录此次任务实际地址，以便生成可用的项目链接。
 
-1. 确认音频、类型和结果要求。以原音频零秒为时间轴起点，保留开头空隙。口播使用所选模型，歌曲沿用已验证的歌曲流程。
+1. 确认音频和结果要求，由用户选择已安装的模型；无论对白还是歌曲均使用所选模型，不因音频类型强制切换。以原音频零秒为时间轴起点，保留开头空隙。歌曲效果须实际回听核对。
 2. 将本地模型的原始识别和时间戳保存为独立的「模型原稿 JSON」，不在后续编辑时覆盖。 用户希望使用已知人名或术语提示时，可在工作台热词栏逐行填写，或在命令行使用 --hotwords 文件；留空保持模型原配置。热词是识别提示，参考文字用于整句对齐。
 3. 用户选择 AI 辅助时，由当前用户会话的 AI 按 [AI 修订提示词](references/revision-prompt.md) 对原稿做断句、疑似识别错误修订、简体翻译与重点词标注。保留原文、修订、理由和不确定性。AI 无法听音时明确说明，不把语义推测说成听见。
 4. AI 辅助流程中，检查时间码和分句，特别留意异常长字幕、无效或重叠时间、单字被分配长时间、跨句词语和可能漏句。修订文字后重新对齐或标为待核，不能虚构精确时间。
@@ -68,10 +68,10 @@ scripts/setup.command --model qwen
 
 使用已安装模型：
 ```sh
-workbench/字幕工具 transcribe "音频.wav" --mode speech --model qwen -o "模型原稿.json"
-workbench/字幕工具 transcribe "音频.wav" --mode speech --model alvanlii -o "模型原稿.json"
-workbench/字幕工具 transcribe "音频.wav" --mode speech --model sensevoice -o "模型原稿.json"
-workbench/字幕工具 transcribe "歌曲.wav" --mode song --model default -o "模型原稿.json"
+workbench/字幕工具 transcribe "音频.wav" --model qwen -o "模型原稿.json"
+workbench/字幕工具 transcribe "音频.wav" --model alvanlii -o "模型原稿.json"
+workbench/字幕工具 transcribe "音频.wav" --model sensevoice -o "模型原稿.json"
+workbench/字幕工具 transcribe "音频.wav" --model default -o "模型原稿.json"
 workbench/字幕工具 export "项目.json" -o "字幕.srt"
 ```
 

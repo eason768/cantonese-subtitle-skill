@@ -7,6 +7,7 @@
 :root{color-scheme:dark;--bg:#101615;--card:#18211f;--line:#34423d;--ink:#eef5ed;--muted:#adbbb4;--mint:#b6f094}
 [hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,sans-serif}main{max-width:1240px;margin:auto;padding:35px 24px}h1{font-size:clamp(25px,4vw,42px);margin:0 0 22px;letter-spacing:-.035em}h2{font-size:17px;margin:0 0 12px}.layout{display:grid;grid-template-columns:minmax(280px,1fr) minmax(0,2fr);align-items:start;gap:18px}.panel{padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--card)}aside{display:grid;gap:14px;position:sticky;top:12px}label{display:block;margin:8px 0}input,textarea,select,button{font:inherit;color:inherit}input:not([type=checkbox]),textarea,select{width:100%;border:1px solid var(--line);border-radius:7px;background:var(--bg);padding:7px}textarea{resize:vertical;min-height:38px}button{background:transparent;border:1px solid var(--line);padding:7px 11px;border-radius:8px;cursor:pointer}button:hover,button:focus-visible{border-color:var(--mint)}button:disabled{opacity:.5;cursor:default}.primary{background:var(--mint);color:#102015;font-weight:700;border-color:transparent}.actions{display:flex;flex-wrap:wrap;gap:7px;align-items:center}.row{border-top:1px solid var(--line);padding:12px 0}.row.active{border-left:3px solid var(--mint);padding-left:8px}.row textarea{margin:4px 0;display:block}.row input{width:91px}.small,#status{color:var(--muted);font-size:13px}.flag{color:#f4cd84}audio{width:100%}.drop{border:1px dashed var(--line);padding:9px;border-radius:9px}.drop.hot{border-color:var(--mint)}@media(max-width:750px){.layout{grid-template-columns:1fr}aside{position:static}}
 .copy-actions{margin-bottom:18px}#copyFallback{margin-bottom:18px}
+.export-field{display:flex;align-items:center;gap:6px}.export-field label{flex:1}#exportFields{max-width:440px;margin-bottom:12px}
 #notice{position:fixed;top:18px;right:18px;z-index:1000;max-width:min(440px,calc(100vw - 36px));display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid #688278;border-radius:10px;background:#21342d;color:#eef5ed;box-shadow:0 8px 28px #0008;font-size:14px}
 #notice.error{background:#3b2824;border-color:#d59a7e}
 #noticeText{white-space:pre-wrap;overflow-wrap:anywhere;flex:1}
@@ -20,8 +21,7 @@
 <section class="panel">
 <h2>音频</h2>
 <label class="drop" id="drop">拖入或选择音频<input id="audioFile" type="file" accept="audio/*,.wav,.mp3,.m4a,.flac"><span id="audioName" class="small">尚未选择音频</span></label>
-<label>音频类型<select id="mode"><option value="speech">粤语口播</option><option value="song">歌曲</option></select></label>
-<label id="modelField">口播模型<select id="model"><option value="qwen">默认 · 千问 1.7B</option><option value="default">Whisper large-v3-turbo Q4</option><option value="sensevoice">SenseVoiceSmall · 原版</option><option value="alvanlii">Alvanlii · 粤语微调</option></select></label>
+<label id="modelField">识别模型<select id="model"><option value="qwen">默认 · 千问 1.7B</option><option value="default">Whisper large-v3-turbo Q4</option><option value="sensevoice">SenseVoiceSmall · 原版</option><option value="alvanlii">Alvanlii · 粤语微调</option></select></label>
 <label>转译热词（可选，每行一个）<textarea id="hotwords" rows="3" placeholder="例如：大雄
 時光機"></textarea></label>
 <p class="small" id="hotwordNote">用于识别提示，适合已知人名和术语。热词过多可能影响其他内容；留空沿用原有配置。</p>
@@ -40,8 +40,20 @@
 <h2>逐句核稿</h2>
 <div class="actions copy-actions"><button id="copyReview">复制待核内容</button><span id="copyStatus" class="small" role="status"></span></div>
 <textarea id="copyFallback" aria-label="待核内容，可手动复制" rows="8" readonly hidden></textarea>
-<div class="actions"><button id="undoSplit" disabled>撤销拆合</button><button id="add">添加一句</button><button id="allJyutping">一键更新粤拼</button><button id="realign">用核稿重新对齐</button><button id="srt" class="primary">导出 SRT</button><button id="txt">导出 TXT</button><button id="translationSrt">导出简体 SRT</button><button id="vocabularyTxt">导出重点词 TXT</button><button id="save">保存项目</button><button id="saveAs">另存为</button><button id="open">打开项目</button><input type="file" id="projectFile" accept=".json" hidden></div>
-<label class="small"><input id="anchor" type="checkbox" checked> 零点加不可见占位，保留首句前留白</label>
+<div class="actions"><button id="undoSplit" disabled>撤销拆合</button><button id="add">添加一句</button><button id="allJyutping">一键更新粤拼</button><button id="realign">用核稿重新对齐</button><button id="save">保存项目</button><button id="saveAs">另存为</button><button id="open">打开项目</button><input type="file" id="projectFile" accept=".json" hidden></div>
+<details id="exportPanel" class="row">
+<summary>导出字幕与文本</summary>
+<label>导出格式 <select id="exportFormat"><option value="srt">SRT 字幕</option><option value="txt">TXT 文本</option></select></label>
+<p class="small">勾选要导出的内容，使用箭头调整上下顺序。重点词按整句时间显示，没有词条的句子不会输出重点词。</p>
+<div id="exportFields">
+<div class="export-field" data-field="text"><label><input type="checkbox" checked> 粤语繁体</label><button type="button" data-move="up" aria-label="粤语繁体上移">↑</button><button type="button" data-move="down" aria-label="粤语繁体下移">↓</button></div>
+<div class="export-field" data-field="jyutping"><label><input type="checkbox" checked> 粤拼</label><button type="button" data-move="up" aria-label="粤拼上移">↑</button><button type="button" data-move="down" aria-label="粤拼下移">↓</button></div>
+<div class="export-field" data-field="translation"><label><input type="checkbox"> 普通话简体翻译</label><button type="button" data-move="up" aria-label="简体翻译上移">↑</button><button type="button" data-move="down" aria-label="简体翻译下移">↓</button></div>
+<div class="export-field" data-field="vocabulary"><label><input type="checkbox"> 重点词及释义</label><button type="button" data-move="up" aria-label="重点词上移">↑</button><button type="button" data-move="down" aria-label="重点词下移">↓</button></div>
+</div>
+<label class="small"><input id="anchor" type="checkbox" checked> SRT 零点加不可见占位，保留首条字幕前留白</label>
+<button id="exportNow" class="primary">导出所选内容</button>
+</details>
 <p class="small">点击播放按钮回听该句。时间用秒填写。“待核”表示建议回听，改字后可重新生成粤拼。词级时间保存在项目 JSON。</p>
 <details id="retryPanel" class="row">
 <summary>局部重听</summary>
@@ -118,24 +130,17 @@ async function request(path, body, headers={}) {
   return response;
 }
 function updateHotwordSupport(){
-  const unsupported=$('mode').value==='speech'&&$('model').value==='sensevoice';
+  const unsupported=$('model').value==='sensevoice';
   $('hotwords').disabled=unsupported;
   $('hotwordNote').textContent=unsupported?'SenseVoice 暂不支持热词；切换模型后可继续使用已填热词。':'用于识别提示，适合已知人名和术语。热词过多可能影响其他内容；留空沿用原有配置。';
 }
 $('model').onchange=updateHotwordSupport;
-function updateModelField(){
-  const speech=$('mode').value==='speech';
-  $('modelField').hidden=!speech;
-  $('model').disabled=!speech;
-  updateHotwordSupport();
-}
-$('mode').onchange=updateModelField;
 $('hotwords').oninput=()=>{
   project.hotwords_input=$('hotwords').value.split(/\r?\n/).map(word=>word.trim()).filter(Boolean);
 };
 async function processAudio(message,task){
   busy=true;
-  const controls=['run','realign','audioFile','mode','model','reference','hotwords','open','projectFile','retry','retryStart','retryEnd','setRetryStart','setRetryEnd','applyRetry','discardRetry'];
+  const controls=['run','realign','audioFile','model','reference','hotwords','open','projectFile','retry','retryStart','retryEnd','setRetryStart','setRetryEnd','applyRetry','discardRetry'];
   for(const id of controls)$(id).disabled=true;
   $('activity').hidden=false;
   const began=Date.now();
@@ -146,15 +151,15 @@ async function processAudio(message,task){
   finally{
     clearInterval(clock);busy=false;$('activity').hidden=true;
     for(const id of controls)$(id).disabled=false;
-    $('run').disabled=!file;updateModelField();
+    $('run').disabled=!file;updateHotwordSupport();
   }
 }
 async function recognize(text,range){
   const ref=new TextEncoder().encode(text);
   const words=($('hotwords').disabled?'':$('hotwords').value).split(/\r?\n/).map(word=>word.trim()).filter(Boolean);
   const terms=new TextEncoder().encode(JSON.stringify(words));
-  const headers={'X-Hotwords-Length':terms.length,'X-Reference-Length':ref.length,'X-Mode':$('mode').value,
-    'X-Model':$('mode').value==='speech'?$('model').value:'default'};
+  const headers={'X-Hotwords-Length':terms.length,'X-Reference-Length':ref.length,
+    'X-Model':$('model').value};
   if(range){
     headers['X-Range-Start']=range.start;
     headers['X-Range-End']=range.end;
@@ -592,53 +597,55 @@ async function checkJyutping(){
   }
   if(issues.length)throw new Error('请检查第 '+issues.join('、')+' 句的粤拼。若手动读音正确，请点该句「确认粤拼」。');
 }
-function subtitleTime(seconds){
-  const ms=Math.round(seconds*1000),hours=Math.floor(ms/3600000),minutes=Math.floor(ms/60000)%60,
-        secs=Math.floor(ms/1000)%60;
-  return [hours,minutes,secs].map(n=>String(n).padStart(2,'0')).join(':')+','+String(ms%1000).padStart(3,'0');
+const exportFields=$('exportFields');
+function saveExportOptions(){
+  try{localStorage.setItem('cantoneseExportOptions',JSON.stringify({format:$('exportFormat').value,anchor:$('anchor').checked,fields:[...exportFields.children].map(el=>({name:el.dataset.field,checked:el.querySelector('input').checked}))}));}catch(_){}
 }
-$('translationSrt').onclick=()=>handle(()=>{
-  const rows=project.cues;
-  if(!rows.length)throw new Error('请先生成或打开字幕项目');
-  const missing=rows.map((r,i)=>!r.translation?.trim()?i+1:null).filter(Boolean);
-  if(missing.length)throw new Error('请先填写第 '+missing.join('、')+' 句简体翻译');
-  let last=0;
-  for(const [i,row] of rows.entries()){
-    if(!Number.isFinite(Number(row.start))||!Number.isFinite(Number(row.end))||
-       Number(row.start)<last||Number(row.end)<=Number(row.start)||Number(row.end)>project.duration)
-      throw new Error('第 '+(i+1)+' 句时间无效或重叠');
-    last=Number(row.end);
+try{
+  const options=JSON.parse(localStorage.getItem('cantoneseExportOptions')||'null');
+  if(options){
+    if(['srt','txt'].includes(options.format))$('exportFormat').value=options.format;
+    if(typeof options.anchor==='boolean')$('anchor').checked=options.anchor;
+    if(Array.isArray(options.fields))for(const field of options.fields){
+      const el=[...exportFields.children].find(item=>item.dataset.field===field.name);
+      if(el){el.querySelector('input').checked=!!field.checked;exportFields.append(el);}
+    }
   }
-  const pending=rows.map((r,i)=>r.translationReview!==false?i+1:null).filter(Boolean);
-  if(pending.length&&!confirm('第 '+pending.join('、')+' 句翻译待核，仍要导出吗？'))return;
-  const blocks=[],first=Math.round(Number(rows[0].start)*1000);
-  if($('anchor').checked&&first>1)blocks.push('1\n00:00:00,000 --> '+subtitleTime((first-1)/1000)+'\n\u200b');
-  for(const row of rows)blocks.push((blocks.length+1)+'\n'+subtitleTime(row.start)+' --> '+subtitleTime(row.end)+'\n'+row.translation.trim());
-  download(new Blob([blocks.join('\n\n')+'\n'],{type:'text/plain;charset=utf-8'}),'简体.srt');
+}catch(_){}
+exportFields.addEventListener('click',event=>{
+  const button=event.target.closest('button[data-move]');if(!button)return;
+  const row=button.closest('.export-field');
+  if(button.dataset.move==='up'&&row.previousElementSibling)exportFields.insertBefore(row,row.previousElementSibling);
+  if(button.dataset.move==='down'&&row.nextElementSibling)exportFields.insertBefore(row.nextElementSibling,row);
+  saveExportOptions();button.focus();
 });
-$('vocabularyTxt').onclick=()=>handle(()=>{
-  const entries=project.cues.flatMap((row,i)=>(row.vocabulary||[]).map(term=>({row,term,i})));
-  if(!entries.length)throw new Error('请先添加重点词');
-  const invalid=entries.filter(({term})=>!term.word?.trim()||!term.meaning?.trim());
-  if(invalid.length)throw new Error('请填写所有重点词和释义，或删除空词条');
-  const pending=[...new Set(entries.filter(({row})=>row.vocabularyReview!==false).map(({i})=>i+1))];
-  if(pending.length&&!confirm('第 '+pending.join('、')+' 句重点词待核，仍要导出吗？'))return;
-  const text=entries.map(({row,term,i})=>'第 '+(i+1)+' 句：'+row.text+'\n'+term.word+(term.jyutping?' · '+term.jyutping:'')+'\n'+term.meaning).join('\n\n')+'\n';
-  download(new Blob([text],{type:'text/plain;charset=utf-8'}),'重点词.txt');
-});
+exportFields.addEventListener('change',saveExportOptions);
+$('exportFormat').onchange=saveExportOptions;$('anchor').onchange=saveExportOptions;
 function download(blob,ext){
-  const url=URL.createObjectURL(blob);
-  const link=document.createElement('a');link.href=url;
+  const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;
   link.download=(file?.name?.replace(/\.[^.]+$/,'')||'粤语字幕')+'.'+ext;
   link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-for(const ext of ['srt','txt']){
-  $(ext).onclick=()=>handle(async()=>{
-    await checkJyutping();
-    const data={...project,anchor:$('anchor').checked};
-    const response=await request('/'+ext,JSON.stringify(data));download(await response.blob(),ext);
-  });
-}
+$('exportNow').onclick=()=>handle(async()=>{
+  const fields=[...exportFields.children].filter(el=>el.querySelector('input').checked).map(el=>el.dataset.field);
+  if(!fields.length)throw new Error('请至少选择一项导出内容');
+  if(!project.cues.length)throw new Error('请先生成或打开字幕项目');
+  const pending=[];
+  if(fields.includes('translation')){
+    const indices=project.cues.map((r,i)=>r.translationReview!==false?i+1:null).filter(Boolean);
+    if(indices.length)pending.push('翻译：第 '+indices.join('、')+' 句');
+  }
+  if(fields.includes('vocabulary')){
+    const indices=project.cues.map((r,i)=>r.vocabulary?.length&&r.vocabularyReview!==false?i+1:null).filter(Boolean);
+    if(indices.length)pending.push('重点词：第 '+indices.join('、')+' 句');
+  }
+  if(pending.length&&!confirm('以下内容尚待核对：\n'+pending.join('\n')+'\n仍要导出吗？'))return;
+  if(fields.includes('jyutping'))await checkJyutping();
+  const format=$('exportFormat').value;
+  const response=await request('/export-custom',JSON.stringify({project,format,fields,anchor:$('anchor').checked}));
+  download(await response.blob(),format);
+  status.textContent='已导出 '+format.toUpperCase()+'。';
+});
 $('save').onclick=()=>handle(async()=>{
   if(serverSession){
     await request('/save-current',JSON.stringify({session:serverSession,project}));
@@ -672,9 +679,9 @@ function loadProject(imported){
        (word.confidence===null||(Number.isFinite(word.confidence)&&word.confidence>=0&&word.confidence<=1))))
       throw new Error('项目包含无效的词级时间');
   }
-  project=imported;clearRetry();$('mode').value=project.mode||'speech';
+  project=imported;clearRetry();
   $('model').value=['alvanlii','qwen','sensevoice'].includes(project.model)?project.model:'default';
-  $('hotwords').value=Array.isArray(project.hotwords_input)?project.hotwords_input.join('\n'):(Array.isArray(project.hotwords)?project.hotwords.join('\n'):'');updateModelField();render();
+  $('hotwords').value=Array.isArray(project.hotwords_input)?project.hotwords_input.join('\n'):(Array.isArray(project.hotwords)?project.hotwords.join('\n'):'');updateHotwordSupport();render();
   status.textContent='项目已打开。请选择对应音频以继续回听。';
 }
 $('projectFile').onchange=e=>handle(async()=>{

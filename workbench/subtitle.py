@@ -20,9 +20,9 @@ QWEN_MODEL = MODEL.with_name('Qwen3-ASR-1.7B-4bit')
 SENSEVOICE_MODEL = MODEL.with_name('SenseVoiceSmall')
 
 
-def resolve_model(mode, preset):
+def resolve_model(preset):
     if preset in (None, 'auto'):
-        preset = 'qwen' if mode == 'speech' else 'default'
+        preset = 'qwen'
     if preset == 'qwen':
         return QWEN_MODEL
     if preset == 'sensevoice':
@@ -120,10 +120,10 @@ def cue(text, start, end, review=False, words=()):
                 end=round(end, 3), review=bool(review), words=word_times)
 
 
-def segment_words(words, duration, mode, fit_vertical=False):
+def segment_words(words, duration, fit_vertical=False):
     rows = []
     group = []
-    limit = 15 if mode == 'speech' else 12
+    limit = 15
     for word in words:
         candidate = ''.join(item[0] for item in group) + word[0]
         too_wide = fit_vertical and max(map(len, wrap(romanize(candidate)))) > 37
@@ -144,7 +144,7 @@ def segment_words(words, duration, mode, fit_vertical=False):
             end = min(end, rows[i+1][0][1])
         text = ''.join(x[0] for x in group).strip()
         if end - start >= .045 and text.strip(PUNCT):
-            result.append(cue(text, start, end, mode == 'song' or any(x[3] is not None and x[3] < .45 for x in group), group))
+            result.append(cue(text, start, end, any(x[3] is not None and x[3] < .45 for x in group), group))
     return result
 
 
@@ -260,7 +260,7 @@ def qwen_rows(audio, model_path, lines, hotwords=None, sensevoice=False):
         words = [w for group in groups for w in group]
         duration = len(audio)/16000
         if not lines:
-            return segment_words(words, duration, 'speech', fit_vertical=True)
+            return segment_words(words, duration, fit_vertical=True)
         # Anchor reference lines to recognized audio before forcing the edited text.
         heard = [(c.lower(), w[1], w[2]) for w in words for c in w[0] if c.isalnum()]
         chars = [[c.lower() for c in line if c.isalnum()] for line in lines]
@@ -305,20 +305,14 @@ def normalize_hotwords(hotwords):
     return words
 
 
-def transcribe(path, mode, model_path, reference='', time_range=None, hotwords=None):
+def transcribe(path, model_path, reference='', time_range=None, hotwords=None):
     hotwords = normalize_hotwords(hotwords or [])
     model_path = model_path.resolve()
     alvanlii = model_path == ALVANLII_MODEL.resolve()
     qwen = model_path == QWEN_MODEL.resolve()
     sensevoice = model_path == SENSEVOICE_MODEL.resolve()
-    if sensevoice and mode != 'speech':
-        raise ValueError('SenseVoice 仅供粤语口播使用')
     if sensevoice and hotwords:
         raise ValueError('SenseVoice 当前不支持热词提示，请清空热词后识别')
-    if qwen and mode != 'speech':
-        raise ValueError('千问仅供粤语口播使用')
-    if alvanlii and mode != 'speech':
-        raise ValueError('Alvanlii 僅供粵語口播使用')
     language = 'zh' if alvanlii else 'yue'
     if not (qwen or sensevoice) and not (model_path/'weights.npz').is_file() and not (model_path/'weights.safetensors').is_file():
         raise ValueError(f'找不到模型權重：{model_path}')
@@ -334,8 +328,7 @@ def transcribe(path, mode, model_path, reference='', time_range=None, hotwords=N
         first, last = round(start*16000), round(end*16000)
         offset = first/16000
         audio = audio[first:last]
-    prompt = ('以下是粵語口播的逐字稿，保留佢、唔、喺、嘅等粵語用字。'
-              if mode == 'speech' else '以下是粵語歌曲演唱，請按實際演唱順序轉寫。')
+    prompt = '以下是粵語口播的逐字稿，保留佢、唔、喺、嘅等粵語用字。'
     duration = len(audio)/16000
     lines = [traditional(line.strip()) for line in reference.splitlines() if line.strip()]
     if qwen or sensevoice:
@@ -346,10 +339,10 @@ def transcribe(path, mode, model_path, reference='', time_range=None, hotwords=N
             keywords = '詞語：' + '、'.join(hotwords)
             initial_prompt = (initial_prompt + keywords) if initial_prompt else keywords
         data = mlx_whisper.transcribe(audio, path_or_hf_repo=str(model_path), language=language,
-                                     word_timestamps=True, condition_on_previous_text=mode=='speech',
+                                     word_timestamps=True, condition_on_previous_text=True,
                                      initial_prompt=initial_prompt, verbose=None)
         words = list(units(data['segments']))
-        rows = align(audio, lines, words, model_path, language) if lines else segment_words(words, duration, mode, fit_vertical=alvanlii)
+        rows = align(audio, lines, words, model_path, language) if lines else segment_words(words, duration, fit_vertical=alvanlii)
     if not rows:
         raise ValueError('這段音訊沒有產生可用字幕')
     if sensevoice:
@@ -361,7 +354,7 @@ def transcribe(path, mode, model_path, reference='', time_range=None, hotwords=N
             for item in [row, *row['words']]:
                 item['start'] = round(item['start']+offset, 3)
                 item['end'] = round(item['end']+offset, 3)
-    result = dict(duration=full_duration, mode=mode, model='qwen' if qwen else 'sensevoice' if sensevoice else 'alvanlii' if alvanlii else 'default', cues=rows)
+    result = dict(duration=full_duration, mode='speech', model='qwen' if qwen else 'sensevoice' if sensevoice else 'alvanlii' if alvanlii else 'default', cues=rows)
     result['hotwords'] = hotwords
     if qwen or sensevoice:
         result['timing_source'] = 'Qwen3-ForcedAligner-0.6B'
@@ -421,14 +414,66 @@ def export(project, fmt='srt', anchor=True):
     return '\n\n'.join(content)+'\n'
 
 
+def export_custom(project, fmt, fields, anchor=True):
+    """Export selected layers in the requested order using sentence timing."""
+    allowed = {'text', 'jyutping', 'translation', 'vocabulary'}
+    if fmt not in ('srt', 'txt') or not isinstance(fields, list) or not fields or any(f not in allowed for f in fields) or len(fields) != len(set(fields)):
+        raise ValueError('请选择有效的导出格式和内容')
+    rows = project['cues']
+    if not rows:
+        raise ValueError('没有可导出的字幕')
+    validate(rows, float(project['duration']))
+    output = []
+    for i, row in enumerate(rows, 1):
+        body = []
+        for field in fields:
+            if field == 'text':
+                body.append(' '.join(row['text'].split()))
+            elif field == 'translation':
+                value = ' '.join((row.get('translation') or '').split())
+                if not value:
+                    raise ValueError(f'请先填写第 {i} 句简体翻译')
+                body.append(value)
+            elif field == 'jyutping':
+                value = row.get('jyutping') or ''
+                if not value.strip():
+                    raise ValueError(f'请先填写第 {i} 句粤拼')
+                lines = wrap(value)
+                if fmt == 'srt' and max(map(len, lines)) > 37:
+                    raise ValueError(f'第 {i} 句粤拼偏长，请拆句后导出')
+                body.extend(lines if fmt == 'srt' else [' '.join(value.split())])
+            else:
+                for term in row.get('vocabulary') or []:
+                    word = ' '.join((term.get('word') or '').split())
+                    meaning = ' '.join((term.get('meaning') or '').split())
+                    jyutping = ' '.join((term.get('jyutping') or '').split())
+                    if not word or not meaning:
+                        raise ValueError(f'请填写第 {i} 句重点词和释义，或删除空词条')
+                    body.extend([word + ('  ' + jyutping if jyutping else ''), meaning])
+        if body:
+            output.append((round(float(row['start'])*1000), round(float(row['end'])*1000), body))
+    if not output:
+        raise ValueError('没有重点词可导出，请先添加重点词')
+    if fmt == 'txt':
+        return '\n\n'.join('\n'.join(body) for _, _, body in output) + '\n'
+    blocks = []
+    def block(start, end, body):
+        blocks.append(f'{len(blocks)+1}\n{stamp(start)} --> {stamp(end)}\n' + '\n'.join(body))
+    first = output[0][0]
+    if anchor and first > 1:
+        block(0, first-1, ['\u200b'])
+    for start, end, body in output:
+        block(start, end, body)
+    return '\n\n'.join(blocks) + '\n'
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
     run = commands.add_parser('transcribe', help='生成可编辑的 JSON 项目')
     run.add_argument('audio', type=Path)
-    run.add_argument('--mode', choices=['speech','song'], default='speech')
     run.add_argument('--model', default='auto',
-                     help='auto（口播千问、歌曲 Whisper）、qwen、sensevoice、alvanlii、default（原 Whisper）或本地路径')
+                     help='auto（千问）、qwen、sensevoice、alvanlii、default（原 Whisper）或本地路径')
     run.add_argument('--reference', type=Path, help='UTF-8 讲稿或歌词，每行一句')
     run.add_argument('--hotwords', type=Path, help='UTF-8 热词文件，每行一个词')
     run.add_argument('-o', '--output', type=Path, required=True)
@@ -444,9 +489,9 @@ def main():
             serve()
         elif args.command=='transcribe':
             reference=args.reference.read_text(encoding='utf-8-sig') if args.reference else ''
-            model_path = resolve_model(args.mode, args.model)
+            model_path = resolve_model(args.model)
             hotwords = args.hotwords.read_text(encoding='utf-8-sig').splitlines() if args.hotwords else []
-            data = transcribe(args.audio, args.mode, model_path, reference, hotwords=hotwords)
+            data = transcribe(args.audio, model_path, reference, hotwords=hotwords)
             args.output.write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
         else:
             fmt=args.output.suffix.lower().lstrip('.')
