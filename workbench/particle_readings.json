@@ -1,0 +1,57 @@
+{
+  "sources": {
+    "jyutping": {"label": "Jyutping 粵語語氣詞表", "url": "https://jyutping.org/blog/particles/"},
+    "ge": {"label": "粵典：嘅", "url": "https://words.hk/zidin/%E5%98%85"},
+    "wo": {"label": "粵典：喎 wo3", "url": "https://words.hk/zidin/%E5%96%8E"},
+    "wo5": {"label": "粵典：喎 wo5", "url": "https://words.hk/zidin/v/107933/%E5%96%8E"},
+    "lo": {"label": "粵典：囉、咯、嘍", "url": "https://words.hk/zidin/%E5%92%AF"},
+    "me": {"label": "粵典：咩", "url": "https://words.hk/zidin/%E5%92%A9"},
+    "gaa": {"label": "粵音資料集叢：㗎", "url": "https://jyut.net/query?q=%E3%97%8E"}
+  },
+  "entries": {
+    "嘅": {
+      "default": "ge3",
+      "usage": "領屬、修飾名詞或句末表示肯定，例如「我嘅筆」「冇事嘅」。",
+      "alternatives": [{"reading": "ge2", "usage": "句末追問原因、感歎，或弱化語氣。單憑問號不能確定讀音。"}],
+      "rules": [{"before": "(?:^|[，。！？!?；;、\\s])點解$", "after": "^\\s*[？?]", "reading": "ge2"}],
+      "sources": ["jyutping", "ge"]
+    },
+    "喎": {
+      "default": "wo3",
+      "usage": "提醒、補充或指出與預期有出入的信息，例如「記得閂窗喎」。",
+      "alternatives": [
+        {"reading": "wo5", "usage": "常見於轉述別人說法，或帶有反諷。部分字典也寫作「喎」，Jyutping 表用「𡁜／唩」區分。"},
+        {"reading": "wo4", "usage": "可帶出新得知的消息。Jyutping 表推薦寫「啝／咊」。"}
+      ],
+      "sources": ["jyutping", "wo", "wo5"]
+    },
+    "啫": {
+      "default": "ze1",
+      "usage": "表示只是、而已，例如「問一句啫」；「嘅啫」一般標 ge3 ze1。",
+      "alternatives": [],
+      "sources": ["jyutping"]
+    },
+    "咩": {
+      "default": "me1",
+      "usage": "句末可表示疑問或反詰，例如「真係咩？」；作「甚麼」時，如「做緊咩」，也讀 me1。",
+      "alternatives": [],
+      "sources": ["jyutping", "me"]
+    },
+    "囉": {
+      "default": "lo1",
+      "usage": "句末帶出顯然的結論或順理成章的下一步，例如「咁就返屋企囉」。",
+      "alternatives": [
+        {"reading": "lo3", "usage": "「囉喎／囉噃／囉可」中可作「喇」的變音；也可用於情況轉變後的決定或提議。Jyutping 表另推薦用「咯」表示 lo3 或 lok3。"},
+        {"reading": "lo4", "usage": "Jyutping 表把 lo4 的語氣用字寫成「囖」。遇到錄音讀 lo4 而稿件寫「囉」，按音訊手動核對。"}
+      ],
+      "rules": [{"after": "^[喎噃可]", "reading": "lo3"}],
+      "sources": ["jyutping", "lo"]
+    },
+    "㗎": {
+      "default": "gaa3",
+      "usage": "句末加強語氣，例如「係㗎」。",
+      "alternatives": [{"reading": "ga3", "usage": "同一語氣詞的短元音變體。工作台優先顯示 gaa3，可按錄音手動改。"}],
+      "sources": ["jyutping", "gaa"]
+    }
+  }
+}
