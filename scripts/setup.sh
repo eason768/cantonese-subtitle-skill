@@ -1,19 +1,19 @@
-#!/bin/zsh
+#!/usr/bin/env bash
 set -eu
-script_dir="${0:A:h}"
+script_dir="$(cd "$(dirname "$0")" && pwd)"
 for candidate in python3.13 python3.12 python3.11 python3.10; do
   if command -v "$candidate" >/dev/null 2>&1; then
     exec "$candidate" "$script_dir/setup.py" "$@"
   fi
 done
 if [[ " $* " == *" --check "* ]]; then
-  print -u2 '未找到 Python 3.10–3.13；检查模式不会安装。请安装 Python 后再次检查。'
+  echo '未找到 Python 3.10–3.13；检查模式不会安装。请安装 Python 后再次检查。' >&2
   exit 1
 fi
 if command -v brew >/dev/null 2>&1; then
-  print '未找到 Python 3.10–3.13，使用 Homebrew 安装 Python 3.12。'
+  echo '未找到 Python 3.10–3.13，使用 Homebrew 安装 Python 3.12。'
   brew install python@3.12
   exec "$(brew --prefix python@3.12)/bin/python3.12" "$script_dir/setup.py" "$@"
 fi
-print -u2 '未找到 Python 3.10–3.13 或 Homebrew。请先安装 Python 3.12：https://www.python.org/downloads/macos/'
+echo '未找到 Python 3.10–3.13 或 Homebrew。请先安装 Python 3.12：https://www.python.org/downloads/macos/' >&2
 exit 1

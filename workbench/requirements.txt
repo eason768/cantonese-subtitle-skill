@@ -1,5 +1,0 @@
-mlx-whisper==0.4.3
-mlx==0.32.5
-pycantonese==5.0.0
-opencc-python-reimplemented==0.1.7
-imageio-ffmpeg==0.8.2

@@ -32,13 +32,13 @@
 也可以在项目目录中手动检查环境：
 
 ```sh
-scripts/setup.command --check
+bash scripts/setup.sh --check
 ```
 
 例如，按需安装千问模型及依赖：
 
 ```sh
-scripts/setup.command --model qwen
+bash scripts/setup.sh --model qwen
 ```
 
 其他模型的安装方式、自定义模型目录和运行条件见 [SKILL.md](SKILL.md) 与 [模型选择参考](references/models.md)。下载前请检查可用空间和模型许可。

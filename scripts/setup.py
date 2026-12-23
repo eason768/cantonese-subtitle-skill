@@ -162,7 +162,7 @@ def main():
         return 1 if issues else 0
     if not args.model:
         parser.error('安装或修复时必须用 --model 指定模型')
-    base = environment(APP/'.venv', ['-r', str(APP/'requirements.txt'), 'huggingface_hub[hf_xet]'], BASE_MODULES)
+    base = environment(APP/'.venv', ['mlx-whisper==0.4.3', 'mlx==0.32.5', 'pycantonese==5.0.0', 'opencc-python-reimplemented==0.1.7', 'imageio-ffmpeg==0.8.2', 'huggingface_hub[hf_xet]'], BASE_MODULES)
     if args.model in ('qwen', 'aligner'):
         environment(APP/'.venv-qwen', ['mlx-audio==0.6.12'], QWEN_MODULES)
     directory.mkdir(parents=True, exist_ok=True)

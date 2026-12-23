@@ -17,7 +17,7 @@ def main():
     import server
     url = f'http://127.0.0.1:{server.PORT}/'
     env = dict(os.environ, CANTONESE_NO_BROWSER='1')
-    process = subprocess.Popen([str(root/'字幕工具'), 'web'], env=env,
+    process = subprocess.Popen(['/bin/bash', str(root/'字幕工具.sh'), 'web'], env=env,
                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                stderr=subprocess.DEVNULL, start_new_session=True)
     opener = build_opener(ProxyHandler({}))

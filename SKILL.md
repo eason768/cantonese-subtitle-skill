@@ -1,8 +1,12 @@
 ---
 name: cantonese-subtitle-workbench
-metadata:
-  version: 0.1.2
+slug: cantonese-subtitle-workbench
+displayName: 粤语字幕工作台
 description: 使用本地语音识别和字幕工作台处理粤语对白或歌曲，生成可核验的繁体粤语、粤拼、简体翻译、重点词和时间码。
+summary: "使用本地语音识别处理粤语对白或歌曲，生成繁体粤语、粤拼、简体翻译、重点词和时间码，并提供可回听编辑的字幕工作台。"
+version: 1.0.3
+license: MIT
+tags: [内容创作, 音视频, 粤语, 字幕]
 ---
 
 # 粤语字幕工作台
@@ -11,7 +15,7 @@ description: 使用本地语音识别和字幕工作台处理粤语对白或歌�
 
 ## 环境准备与模型选择
 
-每次调用先运行 `scripts/setup.command --check` 检查工作台及依赖是否可用；也可加 `--model qwen` 等只查指定模型。识别操作系统、芯片、内存、磁盘空间，检查 Python、两套运行环境、本地服务和已有模型。缺少依赖时说明需要安装的项目与位置，在用户已授权的范围内帮助安装；网络或系统权限需要授权时按实际要求申请。复用已有文件，不覆盖用户资料。
+每次调用先运行 `bash scripts/setup.sh --check` 检查工作台及依赖是否可用；也可加 `--model qwen` 等只查指定模型。识别操作系统、芯片、内存、磁盘空间，检查 Python、两套运行环境、本地服务和已有模型。缺少依赖时说明需要安装的项目与位置，在用户已授权的范围内帮助安装；网络或系统权限需要授权时按实际要求申请。复用已有文件，不覆盖用户资料。
 
 环境准备好后检查本机模型，阅读 [模型选择](references/models.md)。简要向用户说明：
 1. 千问 Qwen3-ASR 与配套对齐模型，优先推荐。
@@ -24,7 +28,7 @@ description: 使用本地语音识别和字幕工作台处理粤语对白或歌�
 本 Skill 包含 workbench 和安装脚本。首版支持 Apple 芯片 Mac，需要 Python 3.10–3.13；若缺少 Python，应根据用户环境协助安装后再运行。千问、Alvanlii 和 Whisper 使用 Skill 根目录下的安装器，例如：
 
 ```sh
-scripts/setup.command --model qwen
+bash scripts/setup.sh --model qwen
 ```
 
 选择 SenseVoiceSmall 时，运行 `python3.12 scripts/setup_sensevoice.py`；用 `--check` 检查，支持 `--base 路径` 指定安装根目录。该脚本同时准备千问对齐器及其运行环境。
@@ -68,11 +72,11 @@ scripts/setup.command --model qwen
 
 使用已安装模型：
 ```sh
-workbench/字幕工具 transcribe "音频.wav" --model qwen -o "模型原稿.json"
-workbench/字幕工具 transcribe "音频.wav" --model alvanlii -o "模型原稿.json"
-workbench/字幕工具 transcribe "音频.wav" --model sensevoice -o "模型原稿.json"
-workbench/字幕工具 transcribe "音频.wav" --model default -o "模型原稿.json"
-workbench/字幕工具 export "项目.json" -o "字幕.srt"
+bash workbench/字幕工具.sh transcribe "音频.wav" --model qwen -o "模型原稿.json"
+bash workbench/字幕工具.sh transcribe "音频.wav" --model alvanlii -o "模型原稿.json"
+bash workbench/字幕工具.sh transcribe "音频.wav" --model sensevoice -o "模型原稿.json"
+bash workbench/字幕工具.sh transcribe "音频.wav" --model default -o "模型原稿.json"
+bash workbench/字幕工具.sh export "项目.json" -o "字幕.srt"
 ```
 
 项目和音频可以使用 `workbench/.venv/bin/python workbench/open_project.py 项目.json 音频.wav` 在工作台打开。快捷入口和项目文件保存在用户选定的输出目录；提供链接前确认当前会话支持该链接以及本地服务已启动。
