@@ -6,3 +6,6 @@ __pycache__/
 workbench/models-path.json
 models/
 *.download/
+
+# 本机生成的启动入口，不随 Skill 发布
+/打开粤语字幕工作台.command

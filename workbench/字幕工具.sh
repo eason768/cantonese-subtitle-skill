@@ -5,7 +5,7 @@ venv="$root/.venv"
 if [[ ! -f "$venv/.ready" ]]; then
   python="${CANTONESE_PYTHON:-}"
   if [[ -z "$python" ]]; then
-    for candidate in python3.12 python3.11 python3.10 python3; do
+    for candidate in python3.13 python3.12 python3.11 python3.10 python3; do
       if command -v "$candidate" >/dev/null 2>&1; then
         python="$candidate"; break
       fi

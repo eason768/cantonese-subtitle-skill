@@ -20,10 +20,12 @@ def main():
     parser = argparse.ArgumentParser(description='安装或检查 SenseVoiceSmall 原版')
     parser.add_argument('--base', type=Path, help='安装根目录，默认使用工作台已配置模型目录的上级目录')
     parser.add_argument('--check', action='store_true')
+    parser.add_argument('--models-dir', type=Path, help='模型总目录')
     args = parser.parse_args()
-    config = Path(__file__).resolve().parent.parent/'workbench/models-path.json'
+    root = Path(__file__).resolve().parents[2]
+    config = root/'workbench/models-path.json'
     configured = json.loads(config.read_text(encoding='utf-8')).get('models_dir') if config.is_file() else None
-    models_dir = Path(os.environ.get('CANTONESE_MODELS') or configured or Path.home()/'Downloads/粤语字幕工具/models').expanduser().resolve()
+    models_dir = Path(args.models_dir or os.environ.get('CANTONESE_MODELS') or configured or Path.home()/'Downloads/粤语字幕工具/models').expanduser().resolve()
     base = args.base.expanduser().resolve() if args.base else models_dir.parent
     if args.base:
         models_dir = base/'models'
@@ -47,7 +49,7 @@ def main():
                 pass
         print('运行环境：', python if runtime_ok else '未安装或依赖不完整')
         print('模型：', dest if not missing else '缺失或损坏：' + '、'.join(missing))
-        aligner = subprocess.run([sys.executable, str(Path(__file__).with_name('setup.py')),
+        aligner = subprocess.run([sys.executable, str(root/'scripts/setup.py'),
                                   '--check', '--model', 'aligner', '--models-dir', str(models_dir)])
         return 0 if runtime_ok and not missing and aligner.returncode == 0 else 1
     if not (3,10) <= sys.version_info[:2] <= (3,13):
@@ -72,7 +74,7 @@ def main():
         raise RuntimeError('模型下载不完整：'+', '.join(missing))
     run(python, '-c', 'import funasr, torch, torchaudio; print("SenseVoice 依赖加载成功")')
     print('检查并安装工作台所需的千问对齐器及其运行环境。', flush=True)
-    run(sys.executable, Path(__file__).with_name('setup.py'), '--model', 'aligner',
+    run(sys.executable, root/'scripts/setup.py', '--model', 'aligner',
         '--models-dir', models_dir)
     print('运行环境：', python, '\n模型目录：', dest, flush=True)
     return 0

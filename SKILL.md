@@ -1,12 +1,8 @@
 ---
 name: cantonese-subtitle-workbench
-slug: cantonese-subtitle-workbench
-displayName: 粤语字幕工作台
+metadata:
+  version: 1.0.4
 description: 使用本地语音识别和字幕工作台处理粤语对白或歌曲，生成可核验的繁体粤语、粤拼、简体翻译、重点词和时间码。
-summary: "使用本地语音识别处理粤语对白或歌曲，生成繁体粤语、粤拼、简体翻译、重点词和时间码，并提供可回听编辑的字幕工作台。"
-version: 1.0.3
-license: MIT
-tags: [内容创作, 音视频, 粤语, 字幕]
 ---
 
 # 粤语字幕工作台
@@ -15,7 +11,7 @@ tags: [内容创作, 音视频, 粤语, 字幕]
 
 ## 环境准备与模型选择
 
-每次调用先运行 `bash scripts/setup.sh --check` 检查工作台及依赖是否可用；也可加 `--model qwen` 等只查指定模型。识别操作系统、芯片、内存、磁盘空间，检查 Python、两套运行环境、本地服务和已有模型。缺少依赖时说明需要安装的项目与位置，在用户已授权的范围内帮助安装；网络或系统权限需要授权时按实际要求申请。复用已有文件，不覆盖用户资料。
+每次调用先运行 `bash scripts/setup.sh --check` 检查环境和已有模型；也可加 `--model qwen` 等只查指定模型。脚本检查系统、芯片、Python、磁盘空间和相关运行环境：基础环境、千问环境及 SenseVoice 环境按模型选择分别检查。AI 需要另外确认内存以及工作台本地服务和端口状态。缺少依赖时说明需要安装的项目与位置，在用户已授权的范围内帮助安装；网络或系统权限需要授权时按实际要求申请。复用已有文件，保护用户资料。
 
 环境准备好后检查本机模型，阅读 [模型选择](references/models.md)。简要向用户说明：
 1. 千问 Qwen3-ASR 与配套对齐模型，优先推荐。
@@ -23,17 +19,28 @@ tags: [内容创作, 音视频, 粤语, 字幕]
 3. Whisper large-v3-turbo Q4，第三推荐。
 4. SenseVoiceSmall 官方原版，可选择安装和使用。
 
-列出用户已安装和缺失的模型，简述有来源的粤语识别表现、磁盘大小和运行资源要求，供用户自主选择。模型运行内存和粤语准确度依设备和音频变化，未知就说明未测，不能用权重大小冒充内存占用。让用户选择模型；若已明确选择则直接使用。用户选择未安装的模型后，说明下载位置并协助安装，检查权重和短音频运行。SenseVoiceSmall 使用 `scripts/setup_sensevoice.py` 安装及检查；工作台使用千问强制对齐器生成时间，原版当前不支持热词。
+列出用户已安装和缺失的模型，简述有来源的粤语识别表现、磁盘大小和运行资源要求，供用户自主选择。模型运行内存和粤语准确度依设备和音频变化，未知就说明未测，不能用权重大小冒充内存占用。让用户选择模型；若已明确选择则直接使用。用户选择未安装的模型后，说明下载位置并协助安装，检查权重和短音频运行。SenseVoiceSmall 通过统一安装入口选择 `--model sensevoice` 安装及检查；工作台使用千问强制对齐器生成时间，原版当前不支持热词。
 
-本 Skill 包含 workbench 和安装脚本。首版支持 Apple 芯片 Mac，需要 Python 3.10–3.13；若缺少 Python，应根据用户环境协助安装后再运行。千问、Alvanlii 和 Whisper 使用 Skill 根目录下的安装器，例如：
+本 Skill 包含 workbench 和安装脚本。首版支持 Apple 芯片 Mac，需要 Python 3.10–3.13；若缺少 Python，应根据用户环境协助安装后再运行。所有模型均使用 Skill 根目录下的统一安装器，例如：
 
 ```sh
 bash scripts/setup.sh --model qwen
 ```
 
-选择 SenseVoiceSmall 时，运行 `python3.12 scripts/setup_sensevoice.py`；用 `--check` 检查，支持 `--base 路径` 指定安装根目录。该脚本同时准备千问对齐器及其运行环境。
+选择 SenseVoiceSmall 时，运行 `bash scripts/setup.sh --model sensevoice`；用 `--check --model sensevoice` 检查。统一安装入口同时准备千问对齐器及其运行环境，可使用 `--models-dir 路径` 指定模型目录。
 
-其他模型的安装器可加 `--models-dir 路径` 自定义模型目录。安装器创建独立 Python 环境，检查并复用完整权重、按需下载；安装或修复同一模型时先下载并检查新权重，再把不完整的旧目录重命名备份，保留已有数据。千问使用独立推理环境。模型配置保存在 workbench/models-path.json。`CANTONESE_MODELS` 可临时覆盖目录。该机器如无适用 Python，先帮助安装再执行安装器。
+统一安装器可加 `--models-dir 路径` 自定义模型目录。安装器准备所选模型需要的 Python 环境，检查并复用完整权重，按需下载。千问、Whisper 和 Alvanlii 的模型修复会先在临时目录下载并检查，再备份不完整的旧模型目录。SenseVoice 安装脚本会直接向目标模型目录下载缺失文件，不会先备份该模型目录；修复已有不完整的 SenseVoice 模型前，先由 AI 检查并备份，避免覆盖用户资料。千问和 SenseVoice 分别使用独立推理环境。模型配置保存在 workbench/models-path.json。`CANTONESE_MODELS` 可临时覆盖目录。该机器如无适用 Python，先帮助安装再执行安装器。
+
+## 用户自行打开工作台
+
+环境准备好后，向用户说明：可以请当前 AI 打开工作台，也可以创建 Mac 双击入口以后自行打开。询问用户是否需要创建，用户已明确要求时直接执行；明确告诉用户也可以请 Agent 代为执行生成脚本，例如说“帮我创建双击打开工作台的入口”。默认放在当前 Skill 文件夹，也可使用用户指定的位置。Agent 在 Skill 根目录执行：
+
+```sh
+python3 scripts/create_launcher.py
+# 指定完整路径：python3 scripts/create_launcher.py --output "用户指定的路径.command"
+```
+
+脚本不会覆盖已有同名文件；若已存在，让用户选择其他名称或位置。告知用户双击生成的 `.command` 即可打开工作台，也可随时请 AI 打开；系统如提示安全确认，按实际提示处理。启动文件指向当前 Skill 所在位置，Skill 移动后需要重新生成；不要把生成的 `.command` 放进限制该类型文件的 SkillHub 发布包。若无法创建入口，说明原因并提供 `bash workbench/字幕工具.sh web` 或由 AI 启动的方式。
 
 ## 结果选择
 

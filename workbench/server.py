@@ -25,7 +25,7 @@ IDENTITY = hashlib.sha256(os.fsencode(ROOT)).hexdigest()
 
 def version():
     digest = hashlib.sha256()
-    for name in ('server.py', 'subtitle.py', 'index.html', 'particle_readings.json', 'qwen_worker.py', 'sensevoice_worker.py'):
+    for name in ('server.py', 'subtitle.py', 'index.html', 'particle_readings.json', 'workers/whisper_worker.py', 'workers/qwen_worker.py', 'workers/sensevoice_worker.py', 'workers/__init__.py'):
         digest.update((ROOT / name).read_bytes())
     return digest.hexdigest()
 

@@ -14,13 +14,8 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / 'workbench'
-MODELS = {
-    'qwen': [('mlx-community/Qwen3-ASR-1.7B-4bit', 'Qwen3-ASR-1.7B-4bit', 'model.safetensors'),
-             ('Qwen/Qwen3-ForcedAligner-0.6B', 'Qwen3-ForcedAligner-0.6B', 'model.safetensors')],
-    'aligner': [('Qwen/Qwen3-ForcedAligner-0.6B', 'Qwen3-ForcedAligner-0.6B', 'model.safetensors')],
-    'whisper': [('mlx-community/whisper-large-v3-turbo-q4', 'whisper-large-v3-turbo-q4', 'weights.npz')],
-    'alvanlii': [('alvanlii/whisper-small-cantonese', 'alvanlii-whisper-small-cantonese', 'weights.npz')],
-}
+from installers import qwen, whisper, alvanlii
+MODELS = {**qwen.MODELS, **whisper.MODELS, **alvanlii.MODELS}
 BASE_MODULES = ['mlx_whisper', 'mlx', 'pycantonese', 'opencc', 'imageio_ffmpeg', 'huggingface_hub']
 QWEN_MODULES = ['mlx_audio', 'mlx', 'transformers', 'safetensors']
 
@@ -127,7 +122,7 @@ def environment(venv, requirements, modules):
 def main():
     parser = argparse.ArgumentParser(description='检查、安装及修复粤语字幕工作台')
     parser.add_argument('--check', action='store_true', help='只检查，不安装')
-    parser.add_argument('--model', choices=list(MODELS), help='选择要安装或检查的模型；检查模式缺省列出全部')
+    parser.add_argument('--model', choices=[*MODELS, 'sensevoice'], help='选择要安装或检查的模型；检查模式缺省列出全部')
     parser.add_argument('--models-dir', type=Path, default=None)
     args = parser.parse_args()
     config = APP/'models-path.json'
@@ -140,6 +135,11 @@ def main():
     if not (3, 10) <= sys.version_info[:2] <= (3, 13):
         print('需要 Python 3.10–3.13')
         return 2
+    if args.model == 'sensevoice':
+        command = [sys.executable, ROOT/'scripts/installers/sensevoice.py', '--models-dir', directory]
+        if args.check:
+            command.append('--check')
+        return subprocess.run([str(x) for x in command]).returncode
     if args.check:
         print('模型目录：', directory)
         issues = False
@@ -155,6 +155,9 @@ def main():
                 problem=model_status(directory/name,weight)
                 issues = issues or bool(problem)
                 print(('待处理' if problem else '正常') + ' · ' + name + ((' · '+problem) if problem else ''))
+        if not args.model:
+            result = subprocess.run([sys.executable, str(ROOT/'scripts/installers/sensevoice.py'), '--check', '--models-dir', str(directory)])
+            issues = issues or result.returncode != 0
         existing=directory
         while not existing.exists() and existing!=existing.parent:
             existing=existing.parent
@@ -166,30 +169,8 @@ def main():
     if args.model in ('qwen', 'aligner'):
         environment(APP/'.venv-qwen', ['mlx-audio==0.6.12'], QWEN_MODULES)
     directory.mkdir(parents=True, exist_ok=True)
-    for repo, name, weight in MODELS[args.model]:
-        dest = directory / name
-        problem = model_status(dest, weight)
-        if not problem:
-            print('复用已有模型：', dest, flush=True)
-            continue
-        staging = directory / ('.'+name+'.download')
-        staging.mkdir(exist_ok=True)
-        download = [base, '-m', 'huggingface_hub.cli.hf', 'download', repo, '--local-dir', staging]
-        if args.model == 'alvanlii':
-            download += ['--include', 'ggml-model.bin']
-        print('下载或恢复：', repo, flush=True)
-        call(download)
-        if args.model == 'alvanlii':
-            call([base, ROOT/'scripts/convert_alvan.py', staging])
-        problem = model_status(staging, weight)
-        if problem:
-            raise RuntimeError('下载或转换后模型检查未通过：'+problem)
-        if dest.exists():
-            backup_path(dest)
-        staging.rename(dest)
-        if args.model == 'alvanlii':
-            (dest/'ggml-model.bin').unlink(missing_ok=True)
-        print('模型安装完成：', dest, flush=True)
+    installer = {'qwen': qwen, 'aligner': qwen, 'whisper': whisper, 'alvanlii': alvanlii}[args.model]
+    installer.install(base, directory, args.model, call, model_status, backup_path)
     (APP/'.venv/.ready').touch()
     config.write_text(json.dumps({'models_dir': str(directory)}, ensure_ascii=False)+'\n')
     print('安装完成。模型目录：', directory, flush=True)

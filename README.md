@@ -52,3 +52,23 @@ bash scripts/setup.sh --model qwen
 5. 根据需要选择导出内容、格式和上下顺序，导出 SRT 或 TXT。需要继续请 AI 处理时，告诉助手读取已保存的最新项目。
 
 项目默认在本机运行；使用 AI 辅助或下载模型时，数据处理和网络访问取决于所选 AI 服务与安装来源。
+
+## 目录说明
+
+- `scripts/setup.sh` 和 `scripts/setup.py` 是统一的环境检查及安装入口，`scripts/installers/` 按模型组织安装逻辑。
+- `workbench/` 包含网页、字幕处理和本地服务，`workbench/workers/` 按运行方式组织模型调用。
+- `references/` 包含模型参考和 AI 修订提示。模型权重、运行环境及本机模型路径配置按需在用户电脑上准备，不包含在技能包中。
+
+在技能目录中运行 `bash workbench/字幕工具.sh web`，可以手动打开工作台。
+
+## 自行打开工作台
+
+你可以直接请 AI 打开工作台，也可以对 Agent 说“帮我创建双击打开工作台的入口”，让它代为执行生成脚本。入口创建在当前 Skill 文件夹内，名叫「打开粤语字幕工作台.command」，以后双击它即可自行打开。
+
+Mac 用户也可以在技能目录手动执行：
+
+```sh
+python3 scripts/create_launcher.py
+```
+
+使用 `--output "完整路径.command"` 可以指定其他位置。脚本不会覆盖同名文件。启动文件关联当前 Skill 目录，移动 Skill 后需重新生成；首次打开时 macOS 可能显示安全提示。
