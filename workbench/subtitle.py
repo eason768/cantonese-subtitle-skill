@@ -47,31 +47,67 @@ def romanize(text):
     import pycantonese
     entries = particle_reference()['entries']
     readings = []
+    # Keep CJK extension characters together as well as common Han characters.
+    han_ranges = r'\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0002fa1f\U00030000-\U000323af'
+    chunks = re.compile(f'[{han_ranges}]+|[^{han_ranges}]+')
+    is_han = re.compile(f'^[{han_ranges}]')
+
+    def emit(word, reading, start):
+        if reading:
+            syllables = reading.split()
+            if start >= 0 and len(word) == len(syllables):
+                for index, char in enumerate(word):
+                    entry = entries.get(char)
+                    if not entry:
+                        continue
+                    position = start + index
+                    # Default applies to a standalone particle. Preserve dictionary compounds.
+                    if len(word) == 1:
+                        syllables[index] = entry['default']
+                    for rule in entry.get('rules', []):
+                        if (re.search(rule.get('before', ''), text[:position]) and
+                                re.search(rule.get('after', ''), text[position+1:])):
+                            syllables[index] = rule['reading']
+                            break
+            readings.extend(syllables)
+            return
+
+        # PyCantonese can return a whole mixed or punctuated phrase without a reading.
+        # Retry Han runs in context-independent chunks; preserve unknown characters.
+        for match in chunks.finditer(word):
+            part = match.group()
+            part_start = start + match.start() if start >= 0 else -1
+            if not is_han.match(part):
+                readings.extend(re.findall(r'[^\s，。！？；、,.!?;]+', part))
+                continue
+            subtokens = pycantonese.characters_to_jyutping(part)
+            if not subtokens or (len(subtokens) == 1 and subtokens[0][0] == part and not subtokens[0][1]):
+                if len(part) == 1:
+                    readings.append(part)
+                    continue
+                subtokens = [(char, None) for char in part]
+            offset = 0
+            for subword, subreading in subtokens:
+                at = part.find(subword, offset)
+                if at >= 0:
+                    offset = at + len(subword)
+                sub_start = part_start + at if part_start >= 0 and at >= 0 else -1
+                if not subreading and len(subword) == 1:
+                    single = pycantonese.characters_to_jyutping(subword)
+                    if len(single) == 1 and single[0][0] == subword:
+                        subreading = single[0][1]
+                if not subreading and len(subword) == 1:
+                    readings.append(subword)
+                else:
+                    emit(subword, subreading, sub_start)
+
     offset = 0
     for word, reading in pycantonese.characters_to_jyutping(text):
         # PyCantonese may omit whitespace between its returned tokens.
         start = text.find(word, offset)
         if start >= 0:
-            offset = start+len(word)
-        if not reading:
-            readings.extend(re.findall(r'[^\s，。！？；、,.!?;]+', word))
-            continue
-        syllables = reading.split()
-        if start >= 0 and len(word) == len(syllables):
-            for index, char in enumerate(word):
-                entry = entries.get(char)
-                if not entry:
-                    continue
-                position = start+index
-                # Default applies to a standalone particle. Preserve dictionary compounds.
-                if len(word) == 1:
-                    syllables[index] = entry['default']
-                for rule in entry.get('rules', []):
-                    if (re.search(rule.get('before', ''), text[:position]) and
-                            re.search(rule.get('after', ''), text[position+1:])):
-                        syllables[index] = rule['reading']
-                        break
-        readings.extend(syllables)
+            offset = start + len(word)
+        emit(word, reading, start)
     return ' '.join(readings)
 
 

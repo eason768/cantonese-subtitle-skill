@@ -8,13 +8,14 @@
 [hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,sans-serif}main{max-width:1240px;margin:auto;padding:35px 24px}h1{font-size:clamp(25px,4vw,42px);margin:0 0 22px;letter-spacing:-.035em}h2{font-size:17px;margin:0 0 12px}.layout{display:grid;grid-template-columns:minmax(280px,1fr) minmax(0,2fr);align-items:start;gap:18px}.panel{padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--card)}aside{display:grid;gap:14px;position:sticky;top:12px}label{display:block;margin:8px 0}input,textarea,select,button{font:inherit;color:inherit}input:not([type=checkbox]),textarea,select{width:100%;border:1px solid var(--line);border-radius:7px;background:var(--bg);padding:7px}textarea{resize:vertical;min-height:38px}button{background:transparent;border:1px solid var(--line);padding:7px 11px;border-radius:8px;cursor:pointer}button:hover,button:focus-visible{border-color:var(--mint)}button:disabled{opacity:.5;cursor:default}.primary{background:var(--mint);color:#102015;font-weight:700;border-color:transparent}.actions{display:flex;flex-wrap:wrap;gap:7px;align-items:center}.row{border-top:1px solid var(--line);padding:12px 0}.row.active{border-left:3px solid var(--mint);padding-left:8px}.row textarea{margin:4px 0;display:block}.row input{width:91px}.small,#status{color:var(--muted);font-size:13px}.flag{color:#f4cd84}audio{width:100%}.drop{border:1px dashed var(--line);padding:9px;border-radius:9px}.drop.hot{border-color:var(--mint)}@media(max-width:750px){.layout{grid-template-columns:1fr}aside{position:static}}
 .copy-actions{margin-bottom:18px}#copyFallback{margin-bottom:18px}
 .export-field{display:flex;align-items:center;gap:6px}.export-field label{flex:1}#exportFields{max-width:440px;margin-bottom:12px}
+#undoLast{position:fixed;right:18px;bottom:18px;z-index:900;max-width:min(360px,calc(100vw - 36px));box-shadow:0 6px 20px #0008;background:#263d31;color:var(--ink)}
 #notice{position:fixed;top:18px;right:18px;z-index:1000;max-width:min(440px,calc(100vw - 36px));display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid #688278;border-radius:10px;background:#21342d;color:#eef5ed;box-shadow:0 8px 28px #0008;font-size:14px}
 #notice.error{background:#3b2824;border-color:#d59a7e}
 #noticeText{white-space:pre-wrap;overflow-wrap:anywhere;flex:1}
 #notice button{padding:0 5px;border:0;font-size:20px;line-height:1}
 </style>
 </head>
-<body><div id="notice" role="status" aria-live="polite" hidden><span id="noticeText"></span><button id="noticeClose" aria-label="关闭提示">×</button></div><main>
+<body><button id="undoLast" disabled aria-label="撤销上次操作">撤销上次操作</button><div id="notice" role="status" aria-live="polite" hidden><span id="noticeText"></span><button id="noticeClose" aria-label="关闭提示">×</button></div><main>
 <h1>粤语字幕工作台</h1>
 <div class="layout">
 <aside>
@@ -40,7 +41,7 @@
 <h2>逐句核稿</h2>
 <div class="actions copy-actions"><button id="copyReview">复制待核内容</button><span id="copyStatus" class="small" role="status"></span></div>
 <textarea id="copyFallback" aria-label="待核内容，可手动复制" rows="8" readonly hidden></textarea>
-<div class="actions"><button id="undoSplit" disabled>撤销拆合</button><button id="add">添加一句</button><button id="allJyutping">一键更新粤拼</button><button id="realign">用核稿重新对齐</button><button id="save">保存项目</button><button id="saveAs">另存为</button><button id="open">打开项目</button><input type="file" id="projectFile" accept=".json" hidden></div>
+<div class="actions"><button id="add">添加一句</button><button id="allJyutping">一键更新粤拼</button><button id="realign" title="根据当前核稿和音频重新估计各句时间，会替换手动调整的时间">用核稿重新对齐</button><button id="save">保存项目</button><span id="saveState" class="small" role="status" aria-live="polite">暂无未保存修改</span><button id="saveAs">另存为</button><button id="open">打开项目</button><input type="file" id="projectFile" accept=".json" hidden></div>
 <details id="exportPanel" class="row">
 <summary>导出字幕与文本</summary>
 <label>导出格式 <select id="exportFormat"><option value="srt">SRT 字幕</option><option value="txt">TXT 文本</option></select></label>
@@ -53,6 +54,11 @@
 </div>
 <label class="small"><input id="anchor" type="checkbox" checked> SRT 零点加不可见占位，保留首条字幕前留白</label>
 <button id="exportNow" class="primary">导出所选内容</button>
+<div id="jyutpingWarning" class="row" role="status" aria-live="polite" hidden>
+<p>以下句子的粤拼与系统自动读音不同。系统读音不一定适合实际语境，请核对后决定是否导出：</p>
+<ol id="jyutpingIssues"></ol>
+<div class="actions"><button id="exportAnyway" class="primary">坚持导出</button><button id="cancelExport">返回修改</button></div>
+</div>
 </details>
 <p class="small">点击播放按钮回听该句。时间用秒填写。“待核”表示建议回听，改字后可重新生成粤拼。词级时间保存在项目 JSON。</p>
 <details id="retryPanel" class="row">
@@ -68,11 +74,6 @@
 <button id="applyRetry" class="primary">采纳结果</button>
 <button id="discardRetry">不采纳</button>
 </div>
-</details>
-<details id="particleGuide" class="row">
-<summary>常见语气词读音</summary>
-<p class="small">默认读音用于自动标注。录音有其他读法时，可直接修改该句粤拼。</p>
-<div id="particleEntries"></div>
 </details>
 <div id="rows"></div>
 </section>
@@ -100,6 +101,45 @@ new MutationObserver(()=>{
 }).observe(status,{childList:true,characterData:true,subtree:true});
 let file, mediaURL, project={duration:0,cues:[]}, stopAt=null, active=-1, busy=false, retryDraft=null;
 let projectHandle=null, projectRevision=null, serverSession=null;
+let savedSnapshot=JSON.stringify(project),projectEpoch=0;
+function isProjectDirty(){return savedSnapshot===null||JSON.stringify(project)!==savedSnapshot;}
+function updateSaveState(){
+  const dirty=isProjectDirty(),el=$('saveState');
+  el.textContent=dirty?'有未保存修改':'暂无未保存修改';
+  el.classList.toggle('flag',dirty);
+}
+function markSaved(snapshot,epoch){if(projectEpoch===epoch)savedSnapshot=snapshot;updateSaveState();}
+window.addEventListener('beforeunload',event=>{
+  if(!isProjectDirty())return;
+  event.preventDefault();event.returnValue='';
+});
+const undoHistory=[];const UNDO_LIMIT=10;let editSession=null;
+function updateUndoButton(){
+  const entry=undoHistory.at(-1),button=$('undoLast');
+  button.disabled=busy||!entry;
+  button.textContent=entry?'撤销上次操作：'+entry.label:'撤销上次操作';
+  button.title=entry?'撤销上次操作：'+entry.label:'暂无可撤销操作';
+}
+function recordUndo(label,restoreSource=false){
+  editSession=null;
+  const details=[...$('rows').children].map(card=>[...card.querySelectorAll(':scope > details')].map(item=>item.open));
+  const source=restoreSource?{projectHandle,projectRevision,serverSession,savedSnapshot,projectEpoch}:null;
+  undoHistory.push({label,project:structuredClone(project),details,source});
+  if(undoHistory.length>UNDO_LIMIT)undoHistory.shift();
+  updateUndoButton();queueMicrotask(updateSaveState);
+}
+function recordInputUndo(element,label){
+  if(editSession!==element){recordUndo(label);editSession=element;}
+}
+function clearUndo(){undoHistory.length=0;editSession=null;updateUndoButton();}
+$('undoLast').onclick=()=>{
+  if(busy||!undoHistory.length)return;
+  const entry=undoHistory.pop();project=entry.project;editSession=null;
+  if(entry.source)({projectHandle,projectRevision,serverSession,savedSnapshot,projectEpoch}=entry.source);
+  clearRetry();updateUndoButton();render({preserveViewByIndex:true,restoreDetails:entry.details});
+  $('hotwords').value=Array.isArray(project.hotwords_input)?project.hotwords_input.join('\n'):(Array.isArray(project.hotwords)?project.hotwords.join('\n'):'');
+  updateSaveState();status.textContent='已撤销：'+entry.label+'。如需写回文件，请保存项目。';
+};
 async function fileRevision(blob){
   const bytes=await blob.arrayBuffer();
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
@@ -108,14 +148,18 @@ function projectBlob(){return new Blob([JSON.stringify(project,null,2)+'\n'],{ty
 async function writeHandle(handle,check){
   if(check&&await fileRevision(await handle.getFile())!==projectRevision)
     throw new Error('原项目已被其他程序修改，请另存当前项目后比较');
-  const blob=projectBlob(),stream=await handle.createWritable();
+  const snapshot=JSON.stringify(project),epoch=projectEpoch;
+  const blob=new Blob([snapshot+'\n'],{type:'application/json'}),stream=await handle.createWritable();
   try{await stream.write(blob);await stream.close();}catch(error){await stream.abort();throw error;}
-  projectHandle=handle;projectRevision=await fileRevision(blob);serverSession=null;
-  status.textContent='项目已保存：'+handle.name;
+  const revision=await fileRevision(blob);
+  if(projectEpoch===epoch){projectHandle=handle;projectRevision=revision;serverSession=null;}
+  markSaved(snapshot,epoch);status.textContent=isProjectDirty()?'项目已保存，但保存期间又有修改，请再次保存。':'项目已保存：'+handle.name;
 }
 async function saveAsProject(){
   if(!window.showSaveFilePicker){
-    download(projectBlob(),'json');status.textContent='当前浏览器不支持直接保存，已下载项目副本。';
+    const snapshot=JSON.stringify(project),epoch=projectEpoch;
+    download(new Blob([snapshot+'\n'],{type:'application/json'}),'json');markSaved(snapshot,epoch);
+    status.textContent='当前浏览器不支持直接保存，已下载项目副本。';
     return;
   }
   const handle=await window.showSaveFilePicker({suggestedName:'粤语字幕项目.json',
@@ -136,11 +180,14 @@ function updateHotwordSupport(){
 }
 $('model').onchange=updateHotwordSupport;
 $('hotwords').oninput=()=>{
-  project.hotwords_input=$('hotwords').value.split(/\r?\n/).map(word=>word.trim()).filter(Boolean);
+  recordInputUndo($('hotwords'),'修改热词');
+  project.hotwords_input=$('hotwords').value.split(/\r?\n/).map(word=>word.trim()).filter(Boolean);updateSaveState();
 };
+$('hotwords').addEventListener('blur',()=>{if(editSession===$('hotwords'))editSession=null;});
 async function processAudio(message,task){
-  busy=true;
-  const controls=['run','realign','audioFile','model','reference','hotwords','open','projectFile','retry','retryStart','retryEnd','setRetryStart','setRetryEnd','applyRetry','discardRetry'];
+  busy=true;updateUndoButton();
+  for(const el of $('rows').querySelectorAll('button,input,textarea'))el.disabled=true;
+  const controls=['run','realign','audioFile','model','reference','hotwords','open','projectFile','retry','retryStart','retryEnd','setRetryStart','setRetryEnd','applyRetry','discardRetry','add','allJyutping'];
   for(const id of controls)$(id).disabled=true;
   $('activity').hidden=false;
   const began=Date.now();
@@ -151,7 +198,8 @@ async function processAudio(message,task){
   finally{
     clearInterval(clock);busy=false;$('activity').hidden=true;
     for(const id of controls)$(id).disabled=false;
-    $('run').disabled=!file;updateHotwordSupport();
+    $('run').disabled=!file;updateHotwordSupport();updateUndoButton();
+    for(const el of $('rows').querySelectorAll('button,input,textarea'))el.disabled=false;
   }
 }
 async function recognize(text,range){
@@ -202,10 +250,13 @@ $('drop').ondragleave=()=>$('drop').classList.remove('hot');
 $('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('hot');choose(e.dataTransfer.files[0]);};
 $('run').onclick=()=>handle(async()=>{
   if(!file)throw new Error('请先选音频');
-  if(project.cues.length&&!confirm('重新识别会替换当前核稿。继续？'))return;
+  if(project.cues.length&&!confirm(isProjectDirty()?'当前项目有未保存修改。重新识别会替换当前核稿，请先保存；仍要继续吗？':'重新识别会替换当前核稿。继续吗？'))return;
+  const replacing=project.cues.length>0;
   await processAudio('正在处理音频并识别',async()=>{
-    project=await recognize($('reference').value);projectHandle=null;projectRevision=null;serverSession=null;clearRetry();
-    render();
+    const recognized=await recognize($('reference').value);
+    if(replacing)recordUndo('重新识别整段音频',true);else clearUndo();
+    project=recognized;projectHandle=null;projectRevision=null;serverSession=null;projectEpoch++;savedSnapshot=null;clearRetry();
+    render();updateSaveState();
     status.textContent='已生成 '+project.cues.length+' 句，可以开始回听核稿。';
   });
 });
@@ -213,16 +264,16 @@ $('realign').onclick=()=>handle(async()=>{
   if(!file||!project.cues.length)throw new Error('请先加载对应音频和核稿');
   if(!confirm('重新估计各句时间。现有手调时间会被替换，继续？'))return;
   if(project.cues.some(row=>!row.text.trim()||row.text.includes('\n')))throw new Error('请先把每条字幕整理成一行文字');
-  const old=project.cues;
+  const old=project.cues, original=JSON.stringify(project);
   await processAudio('正在用核稿对齐录音',async()=>{
     const updated=await recognize(old.map(row=>row.text).join('\n'));
+    if(JSON.stringify(project)!==original)throw new Error('项目在对齐期间发生变化，请重试');
     if(updated.cues.length!==old.length)throw new Error('对齐返回的句数与核稿不符');
     updated.cues.forEach((row,i)=>{row.text=old[i].text;row.jyutping=old[i].jyutping;for(const k of ["heard","note","retryCandidates","translation","translationReview","vocabulary","vocabularyReview"])row[k]=old[i][k];});
-    project=updated;clearRetry();render();status.textContent='已更新各句时间，请回听标为待核的唱句。';
+    recordUndo('重新对齐时间');project={...project,...updated};clearRetry();render();status.textContent='已更新各句时间，请回听标为待核的句子。';
   });
 });
 function clearRetry(){
-  splitUndo=null;$('undoSplit').disabled=true;
   retryDraft=null;$('retryResult').replaceChildren();$('retryDecision').hidden=true;
 }
 $('setRetryStart').onclick=()=>{$('retryStart').value=player.currentTime.toFixed(3);};
@@ -264,6 +315,7 @@ $('applyRetry').onclick=()=>handle(()=>{
   if(overlapping.length&&!confirm('用重听结果替换这 '+overlapping.length+' 句？')){
     return;
   }
+  recordUndo('采纳重新识别结果');
   for(const row of data.cues){
     markTiming(row);
     const old=overlapping.filter(c=>c.end>row.start&&c.start<row.end);
@@ -335,42 +387,6 @@ $('copyReview').onclick=async()=>{
     feedback.textContent='未能自动写入剪贴板。内容已选中，按 ⌘C 复制。';
   }
 };
-$('particleGuide').ontoggle=async()=>{
-  const entries=$('particleEntries');
-  if(!$('particleGuide').open||entries.dataset.loaded)return;
-  try{
-    const response=await fetch('/particle-readings');
-    if(!response.ok)throw new Error();
-    const guide=await response.json();
-    entries.replaceChildren();
-    for(const [char,entry] of Object.entries(guide.entries)){
-      const item=document.createElement('p');
-      const heading=document.createElement('strong');
-      heading.textContent=`${char} · ${entry.default}`;
-      item.append(heading,document.createTextNode('　'+entry.usage));
-      for(const alt of entry.alternatives){
-        item.append(document.createElement('br'),document.createTextNode(`${alt.reading}　${alt.usage}`));
-      }
-      item.append(document.createElement('br'));
-      for(const key of entry.sources){
-        const source=guide.sources[key];
-        const link=document.createElement('a');
-        link.href=source.url;link.textContent=source.label;link.target='_blank';link.rel='noopener';
-        item.append(link,document.createTextNode('　'));
-      }
-      entries.append(item);
-    }
-    entries.dataset.loaded='yes';
-  }catch{
-    entries.textContent='暂时读不到本地语气词资料。请确认工作台已启动最新版本。';
-  }
-};
-let splitUndo=null;
-function rememberSplit(){splitUndo=structuredClone(project.cues);$('undoSplit').disabled=false;}
-$('undoSplit').onclick=()=>{
-  if(!splitUndo)return;
-  project.cues=splitUndo;splitUndo=null;$('undoSplit').disabled=true;render();
-};
 function markTiming(row){
   row.review=true;
   for(const word of row.words||[])word.review=true;
@@ -389,18 +405,26 @@ function input(row,key,label,type,onChange){
   el.oninput=()=>{
     const value=type==='number'?(el.value===''?'':Number(el.value)):el.value;
     if(value!==row[key]){
-      splitUndo=null;$('undoSplit').disabled=true;
+      recordInputUndo(el,'编辑'+label);
       row[key]=value;
       onChange?.();
     }
-    update();
+    update();updateSaveState();
   };
+  el.addEventListener('blur',()=>{if(editSession===el)editSession=null;});
   return el;
 }
-function render(){
-  active=-1;$('rows').replaceChildren();
+function render(options={}){
+  const container=$('rows'), oldCards=[...container.children], scrollY=window.scrollY;
+  const focusCard=document.activeElement?.closest('#rows > article');
+  const anchor=focusCard||oldCards.find(card=>card.getBoundingClientRect().bottom>0);
+  const anchorRow=anchor?._cue, anchorTop=anchor?.getBoundingClientRect().top, anchorIndex=oldCards.indexOf(anchor);
+  const detailsState=new Map(oldCards.map(card=>[card._cue,
+    [...card.querySelectorAll(':scope > details')].map(detail=>detail.open)]));
+  const fragment=document.createDocumentFragment();
+  active=-1;
   project.cues.forEach((row,i)=>{
-    const card=document.createElement('article');card.className='row';
+    const card=document.createElement('article');card.className='row';card._cue=row;
     const controls=document.createElement('div');controls.className='actions';
     const label=document.createElement('span');
     updateLabel(label,row,i);
@@ -410,16 +434,24 @@ function render(){
     const textField=input(row,'text','繁体字幕','text',changedText);
     let cursor=null;
     for(const event of ['click','keyup','select'])textField.addEventListener(event,()=>{cursor=textField.selectionStart;});
-    controls.append(label,button('回听',async()=>{
+    const removeButton=button('移除',()=>{
+      recordUndo('移除第 '+(i+1)+' 句');project.cues.splice(i,1);render();
+      status.textContent='已移除第 '+(i+1)+' 句，可撤销上次操作。';
+    });
+    controls.append(label,button('回听音频',async()=>{
       if(!file)throw new Error('请先选这份项目对应的音频');
       player.currentTime=Number(row.start);stopAt=Number(row.end);await player.play();update();
-    }),button('选为重听区间',()=>{
+    }),button('重新识别',()=>{
       $('retryStart').value=row.start;$('retryEnd').value=row.end;$('retryPanel').open=true;
       $('retryPanel').scrollIntoView({block:'nearest'});
+      $('retry').click();
     }),input(row,'start','开始秒数','number',refreshTiming),input(row,'end','结束秒数','number',refreshTiming),
     button('重算粤拼',async()=>{
-      const response=await request('/jyutping',JSON.stringify({text:row.text}));
-      row.jyutping=(await response.json()).jyutping;row.jyutpingChecked=false;jy.value=row.jyutping;update();
+      const originalText=row.text,originalJyutping=row.jyutping;
+      const response=await request('/jyutping',JSON.stringify({text:originalText}));
+      const result=(await response.json()).jyutping;
+      if(!project.cues.includes(row)||row.text!==originalText||row.jyutping!==originalJyutping)throw new Error('字幕在更新期间发生变化，请重试');
+      recordUndo('重算第 '+(i+1)+' 句粤拼');row.jyutping=result;row.jyutpingChecked=false;jy.value=row.jyutping;update();
     }),button('光标处拆句',()=>{
       const k=cursor, text=row.text;
       if(k===null||k<=0||k>=text.length||textField.selectionStart!==textField.selectionEnd)
@@ -441,14 +473,14 @@ function render(){
         Number(row.start)+(Number(row.end)-Number(row.start))*k/text.length;
       mid=Math.round(mid*1000)/1000;
       if(!(Number(row.start)<mid&&mid<Number(row.end)))throw new Error('这条字幕的时间太短，无法拆分');
-      rememberSplit();
+      recordUndo('拆句');
       const aligned=parts.length===total;
       const next={...structuredClone(row),translationReview:true,vocabularyReview:true,jyutpingChecked:false,text:right,jyutping:aligned?parts.slice(n).join(' '):'',start:mid,end:row.end,words:after,review:true};
       Object.assign(row,{translationReview:true,vocabularyReview:true,jyutpingChecked:false,text:left,jyutping:aligned?parts.slice(0,n).join(' '):row.jyutping,end:mid,words:before,review:true});
       if(!matched||split){for(const w of [...before,...after])w.review=true;}
       project.cues.splice(i+1,0,next);render();
       status.textContent=aligned?'已拆句，请回听分界。':'已拆句，粤拼无法自动对应，请检查并重算粤拼。';
-    }),button('光标后移到下一句',()=>{
+    }),button('光标后并至下句',()=>{
       const next=project.cues[i+1],k=cursor,text=row.text;
       if(!next)throw new Error('后面没有下一句');
       if(k===null||k<=0||k>=text.length||textField.selectionStart!==textField.selectionEnd)
@@ -469,7 +501,7 @@ function render(){
       if(!(Number(row.start)<mid&&mid<Number(row.end)))throw new Error('字幕时间太短，无法拆分');
       const count=t=>[...t].filter(c=>/[\p{L}\p{N}]/u.test(c)).length;
       const parts=row.jyutping.trim().split(/\s+/),aligned=parts.length===count(text),n=count(left);
-      rememberSplit();
+      recordUndo('光标后并至下句');
       row.translationReview=true;row.vocabularyReview=true;next.translationReview=true;next.vocabularyReview=true;
       row.text=left;row.end=mid;row.words=before;row.review=true;row.jyutpingChecked=false;
       next.text=right+next.text;next.start=mid;next.words=[...after,...(next.words||[])];
@@ -481,7 +513,7 @@ function render(){
     }),button('合并至下句',()=>{
       const next=project.cues[i+1];
       if(!next)throw new Error('后面没有可合并的句子');
-      rememberSplit();
+      recordUndo('合并句子');
       row.text+=next.text;row.jyutpingChecked=false;
       row.translation=[row.translation,next.translation].filter(Boolean).join(' ');
       row.vocabulary=[...(row.vocabulary||[]),...(next.vocabulary||[])];
@@ -494,8 +526,8 @@ function render(){
       row.retryCandidates=[...(row.retryCandidates||[]),...(next.retryCandidates||[])];
       project.cues.splice(i+1,1);render();
       status.textContent='已合并，请回听并检查字幕长度。';
-    }),button('确认粤拼',()=>{if(!row.jyutping.trim())throw new Error('请先填写粤拼');row.jyutpingChecked=true;status.textContent='已确认第 '+(i+1)+' 句粤拼。';}),button('核对完成',()=>{row.review=false;for(const word of row.words||[])word.review=false;render();}),
-    button('移除',()=>{if(confirm('移除这条字幕？')){splitUndo=null;$('undoSplit').disabled=true;project.cues.splice(i,1);render();}}));
+    }),button('核对完成',()=>{if(row.review||(row.words||[]).some(word=>word.review))recordUndo('核对完成');row.review=false;for(const word of row.words||[])word.review=false;updateLabel(label,row,i);}),
+    removeButton);
     const details=document.createElement('details');
     const summary=document.createElement('summary');summary.textContent='听感与补充（可选）';details.append(summary);
     for(const [key,title] of [['heard','我亲耳听到的音节'],['note','我的补充']]){
@@ -518,8 +550,8 @@ function render(){
     const translationActions=document.createElement('div');translationActions.className='actions';
     translationActions.append(translationState,button('确认翻译',()=>{
       if(!row.translation?.trim())throw new Error('请先填写简体翻译');
-      row.translationReview=false;translationState.textContent='翻译已确认';
-    }),button('翻译待核',()=>{row.translationReview=true;translationState.textContent='翻译待核';}));
+      if(row.translationReview!==false)recordUndo('确认翻译');row.translationReview=false;translationState.textContent='翻译已确认';
+    }),button('翻译待核',()=>{if(row.translationReview!==true)recordUndo('标记翻译待核');row.translationReview=true;translationState.textContent='翻译待核';}));
     const vocabTitle=document.createElement('p');vocabTitle.textContent='重点词';
     const vocabList=document.createElement('div');
     const vocabState=document.createElement('span');vocabState.className='small';
@@ -534,20 +566,30 @@ function render(){
           const field=document.createElement('label');field.textContent=title;
           field.append(input(term,key,title,'text',markVocab));line.append(field);
         }
-        line.append(button('删除此词',()=>{words.splice(index,1);markVocab();renderVocabulary();}));
+        line.append(button('删除此词',()=>{recordUndo('删除重点词');words.splice(index,1);markVocab();renderVocabulary();}));
         vocabList.append(line);
       });
     }
     renderVocabulary();
     const vocabActions=document.createElement('div');vocabActions.className='actions';
-    vocabActions.append(button('添加重点词',()=>{words.push({word:'',jyutping:'',meaning:''});markVocab();renderVocabulary();}),
+    vocabActions.append(button('添加重点词',()=>{recordUndo('添加重点词');words.push({word:'',jyutping:'',meaning:''});markVocab();renderVocabulary();}),
       vocabState,button('确认重点词',()=>{
         if(words.some(term=>!term.word?.trim()||!term.meaning?.trim()))throw new Error('请填写重点词和释义，或删除空词条');
-        row.vocabularyReview=false;vocabState.textContent='重点词已确认';
-      }),button('重点词待核',markVocab));
+        if(row.vocabularyReview!==false)recordUndo('确认重点词');row.vocabularyReview=false;vocabState.textContent='重点词已确认';
+      }),button('重点词待核',()=>{if(row.vocabularyReview!==true)recordUndo('标记重点词待核');markVocab();}));
     learning.append(translationLabel,translationActions,vocabTitle,vocabList,vocabActions);
-    card.append(controls,textField,jy,details,learning);$('rows').append(card);
+    const states=options.restoreDetails?.[i]||detailsState.get(row)||(options.preserveViewByIndex?detailsState.get(oldCards[i]?._cue):undefined);
+    if(states){details.open=!!states[0];learning.open=!!states[1];}
+    card.append(controls,textField,jy,details,learning);
+    if(busy)for(const el of card.querySelectorAll('button,input,textarea'))el.disabled=true;
+    fragment.append(card);
   });
+  container.replaceChildren(fragment);
+  if(anchorRow&&anchorTop!==undefined){
+    const nextAnchor=[...container.children].find(card=>card._cue===anchorRow)||(options.preserveViewByIndex&&anchorIndex>=0?container.children[Math.min(anchorIndex,container.children.length-1)]:null);
+    if(nextAnchor)window.scrollBy(0,nextAnchor.getBoundingClientRect().top-anchorTop);
+    else window.scrollTo(0,scrollY);
+  }else window.scrollTo(0,scrollY);
   update();
 }
 function update(){
@@ -565,37 +607,37 @@ player.onerror=()=>{
   if(file&&!busy)status.textContent='浏览器无法预听该音频，仍可点击「识别并生成字幕」。';
 };
 player.onseeking=update;
-player.onloadedmetadata=()=>{if(!project.cues.length)project.duration=player.duration;};
+player.onloadedmetadata=()=>{if(!project.cues.length){const dirty=isProjectDirty();project.duration=player.duration;if(!dirty)savedSnapshot=JSON.stringify(project);updateSaveState();}};
 $('add').onclick=()=>{
-  splitUndo=null;$('undoSplit').disabled=true;
+  recordUndo('添加一句');
   const start=project.cues.length?Number(project.cues.at(-1).end):0;
   project.cues.push({text:'',jyutping:'',start,end:Math.min(project.duration,start+2),review:true,words:[]});render();
 };
 $('allJyutping').onclick=()=>handle(async()=>{
   if(!project.cues.length)throw new Error('请先生成或打开字幕项目');
   if(!confirm('将重新生成所有句子的粤拼，现有手动修改会被覆盖。继续吗？'))return;
-  const rows=project.cues, original=rows.map(row=>row.text);
+  const rows=project.cues, original=rows.map(row=>row.text),snapshot=JSON.stringify(project);
   const results=[];
   for(const text of original){
     const response=await request('/jyutping',JSON.stringify({text}));
     results.push((await response.json()).jyutping);
   }
-  if(project.cues!==rows||rows.some((row,i)=>row.text!==original[i]))throw new Error('字幕在更新期间发生变化，请重试');
-  rows.forEach((row,i)=>{row.jyutping=results[i];row.jyutpingChecked=false;});
-  splitUndo=null;$('undoSplit').disabled=true;render();
+  if(project.cues!==rows||JSON.stringify(project)!==snapshot||rows.some((row,i)=>row.text!==original[i]))throw new Error('字幕在更新期间发生变化，请重试');
+  recordUndo('一键更新粤拼');rows.forEach((row,i)=>{row.jyutping=results[i];row.jyutpingChecked=false;});
+  render();
   status.textContent='已更新全部粤拼，请核对多音字和语气词。';
 });
 async function checkJyutping(){
-  const rows=project.cues,issues=[];
+  const rows=project.cues,issues=[],missing=[];
   for(let i=0;i<rows.length;i++){
-    const row=rows[i];
-    if(!row.jyutping.trim()){issues.push(i+1);continue;}
-    if(row.jyutpingChecked)continue;
+    const row=rows[i],actual=(row.jyutping||'').trim().replace(/\s+/g,' ');
+    if(!actual){missing.push(i+1);continue;}
     const response=await request('/jyutping',JSON.stringify({text:row.text}));
-    const expected=(await response.json()).jyutping;
-    if(row.jyutping.trim().replace(/\s+/g,' ')!==expected.trim().replace(/\s+/g,' '))issues.push(i+1);
+    const expected=(await response.json()).jyutping.trim().replace(/\s+/g,' ');
+    if(actual!==expected)issues.push({index:i+1,text:row.text,actual,expected});
   }
-  if(issues.length)throw new Error('请检查第 '+issues.join('、')+' 句的粤拼。若手动读音正确，请点该句「确认粤拼」。');
+  if(missing.length)throw new Error('请先填写第 '+missing.join('、')+' 句粤拼');
+  return issues;
 }
 const exportFields=$('exportFields');
 function saveExportOptions(){
@@ -626,8 +668,26 @@ function download(blob,ext){
   link.download=(file?.name?.replace(/\.[^.]+$/,'')||'粤语字幕')+'.'+ext;
   link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+let exportDraft=null, exportSequence=0;
+function exportOptions(){return {fields:[...exportFields.children].filter(el=>el.querySelector('input').checked).map(el=>el.dataset.field),format:$('exportFormat').value,anchor:$('anchor').checked};}
+function clearExportWarning(){exportDraft=null;$('jyutpingWarning').hidden=true;$('jyutpingIssues').replaceChildren();}
+async function finishExport(options){
+  const response=await request('/export-custom',JSON.stringify({project,...options}));
+  download(await response.blob(),options.format);
+  status.textContent='已导出 '+options.format.toUpperCase()+'。';
+}
+$('cancelExport').onclick=()=>{exportSequence++;clearExportWarning();status.textContent='已取消导出，可以继续修改粤拼。';};
+$('exportAnyway').onclick=()=>handle(async()=>{
+  const draft=exportDraft;
+  if(!draft)return;
+  if(JSON.stringify(project)!==draft.project||JSON.stringify(exportOptions())!==draft.options){
+    clearExportWarning();throw new Error('字幕或导出选项已改变，请重新点击导出并核对。');
+  }
+  clearExportWarning();await finishExport(draft.data);
+});
 $('exportNow').onclick=()=>handle(async()=>{
-  const fields=[...exportFields.children].filter(el=>el.querySelector('input').checked).map(el=>el.dataset.field);
+  const sequence=++exportSequence;clearExportWarning();
+  const options=exportOptions(),{fields}=options;
   if(!fields.length)throw new Error('请至少选择一项导出内容');
   if(!project.cues.length)throw new Error('请先生成或打开字幕项目');
   const pending=[];
@@ -640,16 +700,29 @@ $('exportNow').onclick=()=>handle(async()=>{
     if(indices.length)pending.push('重点词：第 '+indices.join('、')+' 句');
   }
   if(pending.length&&!confirm('以下内容尚待核对：\n'+pending.join('\n')+'\n仍要导出吗？'))return;
-  if(fields.includes('jyutping'))await checkJyutping();
-  const format=$('exportFormat').value;
-  const response=await request('/export-custom',JSON.stringify({project,format,fields,anchor:$('anchor').checked}));
-  download(await response.blob(),format);
-  status.textContent='已导出 '+format.toUpperCase()+'。';
+  const snapshot=JSON.stringify(project),optionsSnapshot=JSON.stringify(options);
+  const issues=fields.includes('jyutping')?await checkJyutping():[];
+  if(sequence!==exportSequence)return;
+  if(JSON.stringify(project)!==snapshot||JSON.stringify(exportOptions())!==optionsSnapshot)
+    throw new Error('字幕或导出选项在检查期间发生变化，请重新导出。');
+  if(issues.length){
+    const list=$('jyutpingIssues');
+    for(const issue of issues){
+      const item=document.createElement('li');
+      item.textContent='第 '+issue.index+' 句：'+issue.text+'；当前：'+issue.actual+'；系统：'+(issue.expected||'无') ;
+      list.append(item);
+    }
+    exportDraft={project:snapshot,options:optionsSnapshot,data:options};
+    $('jyutpingWarning').hidden=false;
+    return;
+  }
+  await finishExport(options);
 });
 $('save').onclick=()=>handle(async()=>{
   if(serverSession){
-    await request('/save-current',JSON.stringify({session:serverSession,project}));
-    status.textContent='项目已保存到原文件。';
+    const snapshot=JSON.stringify(project),epoch=projectEpoch,session=serverSession;
+    await request('/save-current',JSON.stringify({session,project:JSON.parse(snapshot)}));
+    markSaved(snapshot,epoch);status.textContent=isProjectDirty()?'项目已保存，但保存期间又有修改，请再次保存。':'项目已保存到原文件。';
   }else if(projectHandle){
     await writeHandle(projectHandle,true);
   }else{
@@ -658,7 +731,7 @@ $('save').onclick=()=>handle(async()=>{
 });
 $('saveAs').onclick=()=>handle(saveAsProject);
 $('open').onclick=()=>handle(async()=>{
-  if(project.cues.length&&!confirm('打开项目会替换当前核稿，请先保存。继续？'))return;
+  if(isProjectDirty()&&!confirm('当前项目有未保存修改。打开其他项目会替换当前核稿，请先保存；仍要继续吗？'))return;
   if(!window.showOpenFilePicker){$('projectFile').click();return;}
   const [handle]=await window.showOpenFilePicker({multiple:false,
     types:[{description:'字幕项目',accept:{'application/json':['.json']}}]});
@@ -679,9 +752,9 @@ function loadProject(imported){
        (word.confidence===null||(Number.isFinite(word.confidence)&&word.confidence>=0&&word.confidence<=1))))
       throw new Error('项目包含无效的词级时间');
   }
-  project=imported;clearRetry();
+  project=imported;projectEpoch++;clearRetry();clearUndo();
   $('model').value=['alvanlii','qwen','sensevoice'].includes(project.model)?project.model:'default';
-  $('hotwords').value=Array.isArray(project.hotwords_input)?project.hotwords_input.join('\n'):(Array.isArray(project.hotwords)?project.hotwords.join('\n'):'');updateHotwordSupport();render();
+  $('hotwords').value=Array.isArray(project.hotwords_input)?project.hotwords_input.join('\n'):(Array.isArray(project.hotwords)?project.hotwords.join('\n'):'');updateHotwordSupport();render();savedSnapshot=JSON.stringify(project);updateSaveState();
   status.textContent='项目已打开。请选择对应音频以继续回听。';
 }
 $('projectFile').onchange=e=>handle(async()=>{
